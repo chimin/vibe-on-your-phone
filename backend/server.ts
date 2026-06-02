@@ -40,6 +40,13 @@ if (process.env.NODE_ENV === 'production') {
   }));
 }
 
+app.get('/', (req, res) => {
+  if (req.accepts('html')) {
+    return res.redirect(302, '/_sra/');
+  }
+  res.json({ message: 'API is running' });
+});
+
 const HOST = process.env.HOST || '0.0.0.0';
 
 app.listen(PORT, HOST, () => {
