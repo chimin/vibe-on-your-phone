@@ -1,5 +1,5 @@
 # Reverse proxy
 
 ```
-caddy reverse-proxy --from :4000 --to 127.0.0.1:3000
+caddy reverse-proxy --from :9900 --to 127.0.0.1:9901
 ```

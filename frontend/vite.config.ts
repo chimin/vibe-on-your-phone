@@ -6,8 +6,9 @@ export default defineConfig({
   base: '/_sra/',
   plugins: [react()],
   server: {
+    port: 9902,
     proxy: {
-      '/_sra/_api': 'http://localhost:3000'
+      '/_sra/_api': 'http://localhost:9901'
     }
   }
 })

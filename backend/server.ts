@@ -2,20 +2,23 @@ import express from 'express';
 import cors from 'cors';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const PORT = Number(process.env.PORT) || 9901;
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:9902';
+const PROJECT_DIR = '/home/chimin/works/kaki-finder';
 
 app.use(cors());
 app.use(express.json());
 
-app.get('/_sra/_api', (_req, res) => {
-  res.json({ message: 'API is running' });
+app.get('/_sra/_api/scripts', (_req, res) => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, 'package.json'), 'utf-8'));
+  res.json(pkg.scripts);
 });
 
 if (process.env.NODE_ENV === 'production') {
