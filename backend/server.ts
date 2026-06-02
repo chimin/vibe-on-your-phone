@@ -4,6 +4,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { startProcess, stopProcess, getProcessByRunId, listProcesses, killAllProcesses } from './processManager';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,6 +20,74 @@ app.use(express.json());
 app.get('/_sra/_api/scripts', (_req, res) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, 'package.json'), 'utf-8'));
   res.json(pkg.scripts);
+});
+
+app.post('/_sra/_api/scripts/run', (req, res) => {
+  const { script } = req.body as { script: string };
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, 'package.json'), 'utf-8'));
+  const scripts = pkg.scripts as Record<string, string>;
+
+  if (!scripts[script]) {
+    res.status(404).json({ error: 'Script not found' });
+    return;
+  }
+
+  try {
+    const runId = startProcess(script, `npm run ${script}`, PROJECT_DIR);
+    res.json({ runId, script });
+  } catch (err) {
+    res.status(409).json({ error: (err as Error).message });
+  }
+});
+
+app.get('/_sra/_api/scripts/output/:runId', (req, res) => {
+  const { runId } = req.params;
+  const entry = getProcessByRunId(runId);
+
+  if (!entry) {
+    res.status(404).json({ error: 'Process not found' });
+    return;
+  }
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+
+  const onOutput = (data: { type: string; text?: string; code?: number }) => {
+    res.write(`data: ${JSON.stringify(data)}\n\n`);
+  };
+
+  const onDone = () => {
+    res.end();
+  };
+
+  entry.emitter.on('output', onOutput);
+  entry.emitter.on('done', onDone);
+
+  req.on('close', () => {
+    entry.emitter.off('output', onOutput);
+    entry.emitter.off('done', onDone);
+  });
+});
+
+app.post('/_sra/_api/scripts/stop/:runId', (req, res) => {
+  const { runId } = req.params;
+  const entry = getProcessByRunId(runId);
+
+  if (!entry) {
+    res.status(404).json({ error: 'Process not found' });
+    return;
+  }
+
+  const stopped = stopProcess(entry.name);
+  res.json({ stopped });
+});
+
+app.get('/_sra/_api/scripts/status', (_req, res) => {
+  res.json(listProcesses());
 });
 
 if (process.env.NODE_ENV === 'production') {
@@ -51,6 +120,27 @@ app.get('/', (req, res) => {
 });
 
 const HOST = process.env.HOST || '0.0.0.0';
+
+function setupShutdownHooks(): void {
+  const shutdown = () => {
+    killAllProcesses();
+    process.exit(0);
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+  process.on('exit', () => { killAllProcesses(); });
+  process.on('uncaughtException', (err) => {
+    console.error('Uncaught exception:', err);
+    shutdown();
+  });
+  process.on('unhandledRejection', (err) => {
+    console.error('Unhandled rejection:', err);
+    shutdown();
+  });
+}
+
+setupShutdownHooks();
 
 app.listen(PORT, HOST, () => {
   console.log(`Server started on ${HOST}:${PORT}`);
