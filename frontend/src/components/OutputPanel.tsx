@@ -29,6 +29,8 @@ export function OutputPanel({ output, running, onStop }: Props) {
           maxHeight: '300px',
           overflow: 'auto',
           fontFamily: 'monospace',
+          fontSize: '0.75rem',
+          textAlign: 'left',
           whiteSpace: 'pre-wrap',
         }}
       >

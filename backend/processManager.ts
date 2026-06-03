@@ -1,12 +1,30 @@
 import { spawn, ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 
+// Strip ANSI escape sequences and normalize line endings from PTY output
+function cleanOutput(raw: string): string {
+  return raw
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')  // CSI sequences
+    .replace(/\x1b[()][AB012]/g, '')          // character set
+    .replace(/\x1b./g, '')                    // other escapes
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
+}
+
+export interface OutputEvent {
+  type: string;
+  text?: string;
+  code?: number;
+}
+
 interface ProcessEntry {
   name: string;
   runId: string;
   process: ChildProcess;
   emitter: EventEmitter;
   startTime: number;
+  outputBuffer: OutputEvent[];
+  finished: boolean;
 }
 
 const processes = new Map<string, ProcessEntry>();
@@ -35,26 +53,38 @@ export function startProcess(scriptName: string, command: string, cwd: string): 
     process: child,
     emitter,
     startTime: Date.now(),
+    outputBuffer: [],
+    finished: false,
   };
 
   processes.set(scriptName, entry);
 
   child.stdout!.on('data', (data: Buffer) => {
-    emitter.emit('output', { type: 'stdout', text: data.toString() });
+    const event: OutputEvent = { type: 'stdout', text: data.toString() };
+    entry.outputBuffer.push(event);
+    emitter.emit('output', event);
   });
 
   child.stderr!.on('data', (data: Buffer) => {
-    emitter.emit('output', { type: 'stderr', text: data.toString() });
+    const event: OutputEvent = { type: 'stderr', text: data.toString() };
+    entry.outputBuffer.push(event);
+    emitter.emit('output', event);
   });
 
   child.on('close', (code: number) => {
-    emitter.emit('output', { type: 'exit', code });
+    const event: OutputEvent = { type: 'exit', code };
+    entry.outputBuffer.push(event);
+    entry.finished = true;
+    emitter.emit('output', event);
     emitter.emit('done');
     processes.delete(scriptName);
   });
 
   child.on('error', (err: Error) => {
-    emitter.emit('output', { type: 'stderr', text: err.message });
+    const event: OutputEvent = { type: 'stderr', text: err.message };
+    entry.outputBuffer.push(event);
+    entry.finished = true;
+    emitter.emit('output', event);
     emitter.emit('done');
     processes.delete(scriptName);
   });
@@ -62,8 +92,83 @@ export function startProcess(scriptName: string, command: string, cwd: string): 
   return runId;
 }
 
+export function startCommand(command: string, cwd: string): string {
+  const runId = generateRunId();
+  const emitter = new EventEmitter();
+
+  // Use 'script' to provide a PTY so kilo produces output when not in a terminal
+  const child = spawn('script', ['-q', '-c', command, '/dev/null'], {
+    cwd,
+    shell: false,
+  });
+
+  const entry: ProcessEntry = {
+    name: command,
+    runId,
+    process: child,
+    emitter,
+    startTime: Date.now(),
+    outputBuffer: [],
+    finished: false,
+  };
+
+  processes.set(runId, entry);
+
+  child.stdout!.on('data', (data: Buffer) => {
+    const text = cleanOutput(data.toString());
+    if (!text) return;
+    const event: OutputEvent = { type: 'stdout', text };
+    entry.outputBuffer.push(event);
+    emitter.emit('output', event);
+  });
+
+  child.stderr!.on('data', (data: Buffer) => {
+    const text = cleanOutput(data.toString());
+    if (!text) return;
+    const event: OutputEvent = { type: 'stderr', text };
+    entry.outputBuffer.push(event);
+    emitter.emit('output', event);
+  });
+
+  child.on('close', (code: number) => {
+    const event: OutputEvent = { type: 'exit', code };
+    entry.outputBuffer.push(event);
+    entry.finished = true;
+    emitter.emit('output', event);
+    emitter.emit('done');
+    // Keep entry in map so late SSE subscribers can replay buffered output
+  });
+
+  child.on('error', (err: Error) => {
+    const event: OutputEvent = { type: 'stderr', text: err.message };
+    entry.outputBuffer.push(event);
+    entry.finished = true;
+    emitter.emit('output', event);
+    emitter.emit('done');
+  });
+
+  return runId;
+}
+
+export function releaseCommand(runId: string): void {
+  processes.delete(runId);
+}
+
 export function stopProcess(scriptName: string): boolean {
   const entry = processes.get(scriptName);
+  if (!entry) return false;
+
+  try {
+    process.kill(-entry.process.pid!, 'SIGTERM');
+  } catch {
+    entry.process.kill('SIGKILL');
+  }
+
+  return true;
+}
+
+export function stopProcessByRunId(runId: string): boolean {
+  const entry = processes.get(runId);
   if (!entry) return false;
 
   try {
@@ -80,6 +185,8 @@ export function getProcess(scriptName: string): ProcessEntry | undefined {
 }
 
 export function getProcessByRunId(runId: string): ProcessEntry | undefined {
+  const direct = processes.get(runId);
+  if (direct) return direct;
   for (const entry of processes.values()) {
     if (entry.runId === runId) return entry;
   }
@@ -95,7 +202,14 @@ export function listProcesses(): { name: string; runId: string; startTime: numbe
 }
 
 export function killAllProcesses(): void {
-  for (const [name] of processes) {
-    stopProcess(name);
+  for (const [key] of processes) {
+    const entry = processes.get(key);
+    if (entry) {
+      try {
+        process.kill(-entry.process.pid!, 'SIGTERM');
+      } catch {
+        entry.process.kill('SIGKILL');
+      }
+    }
   }
 }
