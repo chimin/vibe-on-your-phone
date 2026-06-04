@@ -5,7 +5,8 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
-import { startProcess, stopProcess, startCommand, releaseCommand, stopProcessByRunId, getProcessByRunId, listProcesses, killAllProcesses } from './processManager';
+import { startProcess, stopProcess, releaseCommand, stopProcessByRunId, getProcessByRunId, listProcesses, killAllProcesses } from './processManager';
+import { startKilo, loadKiloState, getKiloRun, listKiloRuns, streamKiloOutput } from './kiloManager';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -151,8 +152,25 @@ app.post('/_sra/_api/kilo', (req, res) => {
   }
 
   const command = `kilo run -c ${JSON.stringify(text)}`;
-  const runId = startCommand(command, getProjectDir(projectDir));
+  const runId = startKilo(command, getProjectDir(projectDir));
   res.json({ runId });
+});
+
+app.get('/_sra/_api/kilo/runs', (_req, res) => {
+  res.json(listKiloRuns());
+});
+
+app.get('/_sra/_api/kilo/output/:runId', (req, res) => {
+  const { runId } = req.params;
+  const run = getKiloRun(runId);
+  if (!run) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
+    res.write(`data: ${JSON.stringify({ type: 'stderr', text: 'Kilo run not found\n' })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: 'exit', code: 1 })}\n\n`);
+    res.end();
+    return;
+  }
+  streamKiloOutput(run, req, res);
 });
 
 app.get('/_sra/_api/git/changed', (req, res) => {
@@ -233,6 +251,7 @@ function setupShutdownHooks(): void {
 }
 
 setupShutdownHooks();
+loadKiloState();
 
 app.listen(PORT, HOST, () => {
   console.log(`Server started on ${HOST}:${PORT}`);

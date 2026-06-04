@@ -1,3 +1,5 @@
+export type KiloStatus = 'idle' | 'running' | 'disconnected' | 'reconnecting';
+
 export interface Scripts {
   [key: string]: string;
 }

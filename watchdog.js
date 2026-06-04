@@ -4,7 +4,7 @@ const { spawn } = require('child_process');
 const http = require('http');
 
 const PORTS = [9901, 9902];
-const CHECK_INTERVAL = 5000;
+const CHECK_INTERVAL = 60000;
 const STARTUP_GRACE = 10000;
 
 function checkPort(port) {

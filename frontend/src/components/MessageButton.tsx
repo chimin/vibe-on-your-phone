@@ -1,5 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
-import type { OutputLine } from '../types';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import type { OutputLine, KiloStatus } from '../types';
+
+const STORAGE_KEY = 'kilo-run-id';
 
 function formatDuration(ms: number): string {
   const secs = ms / 1000;
@@ -14,44 +16,124 @@ function formatDuration(ms: number): string {
 
 interface Props {
   onOutput: (line: OutputLine) => void;
-  onRunningChange: (running: boolean) => void;
+  onReset: () => void;
+  onStatusChange: (status: KiloStatus) => void;
   projectDir: string;
 }
 
-export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) {
+export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
-  const [running, setRunning] = useState(false);
+  const [status, setStatus] = useState<KiloStatus>('idle');
   const abortRef = useRef<AbortController | null>(null);
+  const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startTimeRef = useRef<number>(0);
+  const activeRunIdRef = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => textareaRef.current?.focus(), 50);
+  const setAndReportStatus = useCallback((s: KiloStatus) => {
+    setStatus(s);
+    onStatusChange(s);
+  }, [onStatusChange]);
+
+  const connectToRun = useCallback(async (runId: string, isReconnect: boolean) => {
+    if (isReconnect) {
+      onReset();
+      setAndReportStatus('reconnecting');
     }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await fetch(`/_sra/_api/kilo/output/${runId}`, {
+        signal: controller.signal,
+      });
+
+      if (!res.ok || !res.body) throw new Error('stream unavailable');
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      setAndReportStatus('running');
+
+      const read = (): Promise<void> =>
+        reader.read().then(({ done, value }) => {
+          if (done) {
+            const elapsed = Date.now() - startTimeRef.current;
+            onOutput({ type: 'stdout', text: `\nCompleted in ${formatDuration(elapsed)}\n` });
+            setAndReportStatus('idle');
+            activeRunIdRef.current = null;
+            localStorage.removeItem(STORAGE_KEY);
+            return;
+          }
+          const chunk = decoder.decode(value);
+          for (const part of chunk.split('\n\n').filter(Boolean)) {
+            if (!part.startsWith('data: ')) continue;
+            const data = JSON.parse(part.slice(6)) as OutputLine;
+            onOutput(data);
+            if (data.type === 'exit') {
+              const elapsed = Date.now() - startTimeRef.current;
+              onOutput({ type: 'stdout', text: `\nCompleted in ${formatDuration(elapsed)}\n` });
+              setAndReportStatus('idle');
+              activeRunIdRef.current = null;
+              localStorage.removeItem(STORAGE_KEY);
+              return;
+            }
+          }
+          return read();
+        });
+
+      await read();
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return;
+      // Connection lost — kilo may still be running in the background
+      setAndReportStatus('disconnected');
+      scheduleRetry(runId);
+    }
+  }, [onOutput, onReset, setAndReportStatus]);
+
+  const scheduleRetry = useCallback((runId: string, delayMs = 3000) => {
+    if (retryRef.current) clearTimeout(retryRef.current);
+    retryRef.current = setTimeout(() => {
+      if (activeRunIdRef.current === runId) {
+        connectToRun(runId, true);
+      }
+    }, delayMs);
+  }, [connectToRun]);
+
+  // On mount, check localStorage for an in-progress run
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return;
+    activeRunIdRef.current = saved;
+    startTimeRef.current = Date.now(); // approximate — real start time unknown after reload
+    connectToRun(saved, false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (open) setTimeout(() => textareaRef.current?.focus(), 50);
   }, [open]);
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
+    const handleClickOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const handleSend = async () => {
-    if (!text.trim() || running) return;
+    if (!text.trim() || status === 'running' || status === 'reconnecting') return;
 
     const commandText = text;
     setOpen(false);
     setText('');
-    setRunning(true);
-    onRunningChange(true);
+    onReset();
     onOutput({ type: 'stdout', text: `> ${commandText}\n` });
-    const startTime = Date.now();
+    startTimeRef.current = Date.now();
 
     try {
       const res = await fetch('/_sra/_api/kilo', {
@@ -62,79 +144,25 @@ export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) 
 
       if (!res.ok) {
         const err = await res.json();
-        onOutput({ type: 'stderr', text: err.error });
-        setRunning(false);
-        onRunningChange(false);
+        onOutput({ type: 'stderr', text: (err as { error: string }).error });
         return;
       }
 
-      const { runId } = await res.json();
-      const controller = new AbortController();
-      abortRef.current = controller;
-
-      const outputRes = await fetch(`/_sra/_api/scripts/output/${runId}`, {
-        signal: controller.signal,
-      });
-
-      if (!outputRes.ok) {
-        const errText = await outputRes.text();
-        onOutput({ type: 'stderr', text: `Output error: ${errText}` });
-        setRunning(false);
-        onRunningChange(false);
-        return;
-      }
-
-      if (!outputRes.body) {
-        onOutput({ type: 'stderr', text: 'No output stream available' });
-        setRunning(false);
-        onRunningChange(false);
-        return;
-      }
-
-      const reader = outputRes.body.getReader();
-      const decoder = new TextDecoder();
-
-      function read(): Promise<void> {
-        return reader.read().then(({ done, value }) => {
-          if (done) {
-            onOutput({ type: 'stdout', text: `\nCompleted in ${formatDuration(Date.now() - startTime)}\n` });
-            setRunning(false);
-            onRunningChange(false);
-            onOutput({ type: 'exit', code: 0 });
-            return;
-          }
-          const chunk = decoder.decode(value);
-          const lines = chunk.split('\n\n').filter(Boolean);
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = JSON.parse(line.slice(6)) as OutputLine;
-              onOutput(data);
-              if (data.type === 'exit') {
-                onOutput({ type: 'stdout', text: `\nCompleted in ${formatDuration(Date.now() - startTime)}\n` });
-                setRunning(false);
-                onRunningChange(false);
-                return;
-              }
-            }
-          }
-          return read();
-        });
-      }
-
-      await read();
+      const { runId } = await res.json() as { runId: string };
+      activeRunIdRef.current = runId;
+      localStorage.setItem(STORAGE_KEY, runId);
+      await connectToRun(runId, false);
     } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
-        onOutput({ type: 'stderr', text: (err as Error).message });
-      }
-      setRunning(false);
-      onRunningChange(false);
+      onOutput({ type: 'stderr', text: (err as Error).message });
     }
   };
 
-  const handleStop = async () => {
+  const handleStop = () => {
     abortRef.current?.abort();
-    setRunning(false);
-    onRunningChange(false);
+    if (retryRef.current) clearTimeout(retryRef.current);
+    activeRunIdRef.current = null;
+    localStorage.removeItem(STORAGE_KEY);
+    setAndReportStatus('idle');
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -143,6 +171,8 @@ export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) 
       handleSend();
     }
   };
+
+  const busy = status === 'running' || status === 'reconnecting' || status === 'disconnected';
 
   return (
     <div ref={ref} style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 1000 }}>
@@ -193,7 +223,7 @@ export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) 
             onChange={(e) => setText(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Enter command... (Ctrl+Enter to send)"
-            disabled={running}
+            disabled={busy}
             rows={4}
             style={{
               width: '100%',
@@ -210,7 +240,7 @@ export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) 
             }}
           />
           <div style={{ marginTop: '8px', display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-            {running ? (
+            {busy ? (
               <button
                 onClick={handleStop}
                 style={{

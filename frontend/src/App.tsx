@@ -7,7 +7,7 @@ import { MessageButton } from './components/MessageButton';
 import { GitButton } from './components/GitButton';
 import { OutputPanel } from './components/OutputPanel';
 import { KiloOutput } from './components/KiloOutput';
-import type { OutputLine } from './types';
+import type { OutputLine, KiloStatus } from './types';
 
 function App() {
   const { projects, defaultProject, error: projectsError } = useProjects();
@@ -16,7 +16,7 @@ function App() {
   const { scripts, error: scriptsError } = useScripts(projectDir);
   const { runs, runScript, stopScript, removeRun } = useScriptRunner();
   const [kiloOutput, setKiloOutput] = useState<OutputLine[]>([]);
-  const [kiloRunning, setKiloRunning] = useState(false);
+  const [kiloStatus, setKiloStatus] = useState<KiloStatus>('idle');
 
   const runningScripts = useMemo(
     () => new Set(Object.values(runs).filter((r) => r.running).map((r) => r.script)),
@@ -25,18 +25,17 @@ function App() {
 
   const handleKiloOutput = useCallback((line: OutputLine) => {
     setKiloOutput((prev) => {
-      if (prev.length === 0 && line.type !== 'exit') {
-        return [line];
-      }
+      if (prev.length === 0 && line.type !== 'exit') return [line];
       return [...prev, line];
     });
   }, []);
 
-  const handleKiloRunningChange = useCallback((running: boolean) => {
-    if (running) {
-      setKiloOutput([]);
-    }
-    setKiloRunning(running);
+  const handleKiloReset = useCallback(() => {
+    setKiloOutput([]);
+  }, []);
+
+  const handleKiloStatus = useCallback((s: KiloStatus) => {
+    setKiloStatus(s);
   }, []);
 
   if (projectsError) return <p>Error: {projectsError}</p>;
@@ -67,7 +66,7 @@ function App() {
         </select>
       </div>
 
-      <KiloOutput output={kiloOutput} running={kiloRunning} onClose={() => setKiloOutput([])} />
+      <KiloOutput output={kiloOutput} status={kiloStatus} onClose={() => { setKiloOutput([]); setKiloStatus('idle'); }} />
 
       {Object.values(runs).map((run) => (
         <div key={run.runId}>
@@ -88,7 +87,12 @@ function App() {
       ) : scripts ? (
         <>
           <PlayButton scripts={scripts} running={runningScripts} onSelect={(name) => runScript(name, projectDir)} projectDir={projectDir} />
-          <MessageButton onOutput={handleKiloOutput} onRunningChange={handleKiloRunningChange} projectDir={projectDir} />
+          <MessageButton
+            onOutput={handleKiloOutput}
+            onReset={handleKiloReset}
+            onStatusChange={handleKiloStatus}
+            projectDir={projectDir}
+          />
           <GitButton projectDir={projectDir} />
         </>
       ) : projectDir ? (
