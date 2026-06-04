@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(timeout 5 npx tsx server.ts)",
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(timeout 3 npx tsx server.ts)",
+      "Bash(kill 341471)",
+      "Bash(timeout 4 npx tsx server.ts)",
+      "Bash(xxd)",
+      "Bash(HOME=/home/chimin bash -c 'claude -p -c --dangerously-skip-permissions \"say hi\" 2>&1; echo \"exit:$?\"')",
+      "Bash(node -e ' *)",
+      "Bash(xargs -I{} cat /proc/{}/cmdline)",
+      "Bash(curl -s http://localhost:9901/_sra/_api/kilo/runs)",
+      "Bash(python3 -m json.tool)",
+      "Bash(xxd /tmp/sra-kilo-logs/kmpzorvzagb74.log)",
+      "Bash(xxd /tmp/sra-kilo-logs/kmpzoqwimcg31.log)",
+      "Bash(curl -s -N --max-time 5 http://localhost:9901/_sra/_api/kilo/output/kmpzoxjngclkn)"
+    ]
+  }
+}

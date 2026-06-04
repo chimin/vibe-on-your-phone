@@ -38,7 +38,7 @@ export function GitButton({ projectDir }: Props) {
   }, []);
 
   return (
-    <div ref={ref} style={{ position: 'fixed', bottom: '20px', left: '90px', zIndex: 900 }}>
+    <div ref={ref} style={{ position: 'relative' }}>
       <button
         onClick={() => setOpen((v) => !v)}
         style={{

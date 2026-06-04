@@ -1,7 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import type { OutputLine, KiloStatus } from '../types';
 
 const STORAGE_KEY = 'kilo-run-id';
+const CLI_STORAGE_KEY = 'sra-cli-choice';
+
+type CliChoice = 'kilo' | 'claude';
+
+const CLI_CONFIG: Record<CliChoice, { label: string; color: string }> = {
+  kilo:   { label: 'kilo',   color: '#d97706' },
+  claude: { label: 'claude', color: '#7c3aed' },
+};
 
 function formatDuration(ms: number): string {
   const secs = ms / 1000;
@@ -24,6 +33,9 @@ interface Props {
 export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
+  const [cli, setCli] = useState<CliChoice>(
+    () => (localStorage.getItem(CLI_STORAGE_KEY) ?? 'kilo') as CliChoice
+  );
   const [status, setStatus] = useState<KiloStatus>('idle');
   const abortRef = useRef<AbortController | null>(null);
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -31,6 +43,12 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
   const activeRunIdRef = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  const handleCliChange = useCallback((choice: CliChoice) => {
+    setCli(choice);
+    localStorage.setItem(CLI_STORAGE_KEY, choice);
+  }, []);
 
   const setAndReportStatus = useCallback((s: KiloStatus) => {
     setStatus(s);
@@ -119,7 +137,10 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (
+        ref.current && !ref.current.contains(e.target as Node) &&
+        popupRef.current && !popupRef.current.contains(e.target as Node)
+      ) setOpen(false);
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -132,14 +153,14 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
     setOpen(false);
     setText('');
     onReset();
-    onOutput({ type: 'stdout', text: `> ${commandText}\n` });
+    onOutput({ type: 'stdout', text: `[${cli}] > ${commandText}\n` });
     startTimeRef.current = Date.now();
 
     try {
       const res = await fetch('/_sra/_api/kilo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: commandText, projectDir }),
+        body: JSON.stringify({ text: commandText, projectDir, cli }),
       });
 
       if (!res.ok) {
@@ -175,7 +196,7 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
   const busy = status === 'running' || status === 'reconnecting' || status === 'disconnected';
 
   return (
-    <div ref={ref} style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 1000 }}>
+    <div ref={ref} style={{ position: 'relative' }}>
       <button
         onClick={() => setOpen((v) => !v)}
         style={{
@@ -197,8 +218,9 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
         </svg>
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
+          ref={popupRef}
           style={{
             position: 'fixed',
             bottom: 0,
@@ -209,13 +231,37 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
             borderTopRightRadius: '12px',
             boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
             padding: '16px',
-            maxHeight: '60vh',
+            maxHeight: '80vh',
             display: 'flex',
             flexDirection: 'column',
+            zIndex: 1001,
           }}
         >
-          <div style={{ marginBottom: '8px', color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' as const }}>
-            Run Command
+          <div style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' as const }}>
+              Run Command
+            </span>
+            <div style={{ display: 'flex', background: '#111', borderRadius: '6px', padding: '2px', gap: '2px' }}>
+              {(['kilo', 'claude'] as CliChoice[]).map((c) => (
+                <button
+                  key={c}
+                  onClick={() => handleCliChange(c)}
+                  style={{
+                    padding: '4px 12px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    background: cli === c ? CLI_CONFIG[c].color : 'transparent',
+                    color: cli === c ? '#fff' : '#666',
+                    transition: 'background 0.15s, color 0.15s',
+                  }}
+                >
+                  {CLI_CONFIG[c].label}
+                </button>
+              ))}
+            </div>
           </div>
           <textarea
             ref={textareaRef}
@@ -224,7 +270,7 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
             onKeyDown={handleKeyDown}
             placeholder="Enter command... (Ctrl+Enter to send)"
             disabled={busy}
-            rows={4}
+            rows={8}
             style={{
               width: '100%',
               background: '#111',
@@ -273,7 +319,8 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

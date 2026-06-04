@@ -86,14 +86,16 @@ function App() {
         <p>Error: {scriptsError}</p>
       ) : scripts ? (
         <>
-          <PlayButton scripts={scripts} running={runningScripts} onSelect={(name) => runScript(name, projectDir)} projectDir={projectDir} />
-          <MessageButton
-            onOutput={handleKiloOutput}
-            onReset={handleKiloReset}
-            onStatusChange={handleKiloStatus}
-            projectDir={projectDir}
-          />
-          <GitButton projectDir={projectDir} />
+          <div style={{ position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '16px', alignItems: 'center', zIndex: 1000 }}>
+            <PlayButton scripts={scripts} running={runningScripts} onSelect={(name) => runScript(name, projectDir)} projectDir={projectDir} />
+            <MessageButton
+              onOutput={handleKiloOutput}
+              onReset={handleKiloReset}
+              onStatusChange={handleKiloStatus}
+              projectDir={projectDir}
+            />
+            <GitButton projectDir={projectDir} />
+          </div>
         </>
       ) : projectDir ? (
         <p>Loading scripts...</p>

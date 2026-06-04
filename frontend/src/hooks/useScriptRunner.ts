@@ -6,23 +6,40 @@ export function useScriptRunner() {
   const abortRefs = useRef<Record<string, AbortController>>({});
 
   const runScript = useCallback(async (script: string, projectDir: string) => {
-    const res = await fetch('/_sra/_api/scripts/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ script, projectDir }),
-    });
-
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error);
-    }
-
-    const { runId } = await res.json();
-
+    const tempId = `pending-${Date.now()}`;
     setRuns((prev) => ({
       ...prev,
-      [runId]: { runId, script, output: [], running: true },
+      [tempId]: { runId: tempId, script, output: [], running: true },
     }));
+
+    let runId!: string;
+    try {
+      const res = await fetch('/_sra/_api/scripts/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ script, projectDir }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error);
+      }
+
+      ({ runId } = await res.json());
+    } catch (err) {
+      setRuns((prev) => {
+        const next = { ...prev };
+        delete next[tempId];
+        return next;
+      });
+      throw err;
+    }
+
+    setRuns((prev) => {
+      const next = { ...prev };
+      delete next[tempId];
+      return { ...next, [runId]: { runId, script, output: [], running: true } };
+    });
 
     const controller = new AbortController();
     abortRefs.current[runId] = controller;

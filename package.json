@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "dev": "concurrently -n backend,frontend \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" --kill-others",
+    "dev": "kill-port 9901 9902 2>/dev/null; concurrently -n backend,frontend \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" --kill-others",
     "dev:backend": "npm run dev --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:watch": "node watchdog.js",

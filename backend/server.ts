@@ -139,7 +139,7 @@ app.post('/_sra/_api/scripts/stop/:runId', (req, res) => {
 });
 
 app.post('/_sra/_api/kilo', (req, res) => {
-  const { text, projectDir = DEFAULT_PROJECT } = req.body as { text: string; projectDir?: string };
+  const { text, projectDir = DEFAULT_PROJECT, cli = 'kilo' } = req.body as { text: string; projectDir?: string; cli?: 'kilo' | 'claude' };
 
   if (!text) {
     res.status(400).json({ error: 'Text is required' });
@@ -151,7 +151,9 @@ app.post('/_sra/_api/kilo', (req, res) => {
     return;
   }
 
-  const command = `kilo run -c ${JSON.stringify(text)}`;
+  const command = cli === 'claude'
+    ? `claude --continue -p --dangerously-skip-permissions ${JSON.stringify(text)}`
+    : `kilo run -c ${JSON.stringify(text)}`;
   const runId = startKilo(command, getProjectDir(projectDir));
   res.json({ runId });
 });
@@ -253,6 +255,13 @@ function setupShutdownHooks(): void {
 setupShutdownHooks();
 loadKiloState();
 
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
   console.log(`Server started on ${HOST}:${PORT}`);
+});
+server.on('error', (err: NodeJS.ErrnoException) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`Error: port ${PORT} is already in use. Run "npm run kill" to free it.`);
+    process.exit(1);
+  }
+  throw err;
 });

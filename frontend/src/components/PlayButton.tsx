@@ -23,7 +23,7 @@ export function PlayButton({ scripts, running, onSelect, projectDir }: Props) {
   }, []);
 
   return (
-    <div ref={ref} style={{ position: 'fixed', bottom: '20px', left: '20px', zIndex: 1000 }}>
+    <div ref={ref} style={{ position: 'relative' }}>
       <button
         onClick={() => setOpen((v) => !v)}
         style={{
@@ -54,7 +54,7 @@ export function PlayButton({ scripts, running, onSelect, projectDir }: Props) {
             background: '#1e1e1e',
             borderRadius: '8px',
             boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
-            minWidth: '220px',
+            minWidth: '320px',
             maxHeight: '400px',
             overflow: 'auto',
           }}
