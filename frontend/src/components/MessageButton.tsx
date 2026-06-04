@@ -1,6 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import type { OutputLine } from '../types';
 
+function formatDuration(ms: number): string {
+  const secs = ms / 1000;
+  if (secs < 60) return `${secs.toFixed(1)} sec`;
+  const mins = Math.floor(secs / 60);
+  const remainSecs = Math.round(secs % 60);
+  if (mins < 60) return remainSecs > 0 ? `${mins} min ${remainSecs} sec` : `${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  const remainMins = mins % 60;
+  return remainMins > 0 ? `${hrs} hr ${remainMins} min` : `${hrs} hr`;
+}
+
 interface Props {
   onOutput: (line: OutputLine) => void;
   onRunningChange: (running: boolean) => void;
@@ -39,7 +50,8 @@ export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) 
     setText('');
     setRunning(true);
     onRunningChange(true);
-    onOutput({ type: 'stdout', text: `> kilo run -c ${commandText}\n` });
+    onOutput({ type: 'stdout', text: `> ${commandText}\n` });
+    const startTime = Date.now();
 
     try {
       const res = await fetch('/_sra/_api/kilo', {
@@ -85,6 +97,7 @@ export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) 
       function read(): Promise<void> {
         return reader.read().then(({ done, value }) => {
           if (done) {
+            onOutput({ type: 'stdout', text: `\nCompleted in ${formatDuration(Date.now() - startTime)}\n` });
             setRunning(false);
             onRunningChange(false);
             onOutput({ type: 'exit', code: 0 });
@@ -97,6 +110,7 @@ export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) 
               const data = JSON.parse(line.slice(6)) as OutputLine;
               onOutput(data);
               if (data.type === 'exit') {
+                onOutput({ type: 'stdout', text: `\nCompleted in ${formatDuration(Date.now() - startTime)}\n` });
                 setRunning(false);
                 onRunningChange(false);
                 return;
