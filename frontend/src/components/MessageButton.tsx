@@ -4,9 +4,10 @@ import type { OutputLine } from '../types';
 interface Props {
   onOutput: (line: OutputLine) => void;
   onRunningChange: (running: boolean) => void;
+  projectDir: string;
 }
 
-export function MessageButton({ onOutput, onRunningChange }: Props) {
+export function MessageButton({ onOutput, onRunningChange, projectDir }: Props) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [running, setRunning] = useState(false);
@@ -44,7 +45,7 @@ export function MessageButton({ onOutput, onRunningChange }: Props) {
       const res = await fetch('/_sra/_api/kilo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: commandText }),
+        body: JSON.stringify({ text: commandText, projectDir }),
       });
 
       if (!res.ok) {
@@ -63,7 +64,22 @@ export function MessageButton({ onOutput, onRunningChange }: Props) {
         signal: controller.signal,
       });
 
-      const reader = outputRes.body!.getReader();
+      if (!outputRes.ok) {
+        const errText = await outputRes.text();
+        onOutput({ type: 'stderr', text: `Output error: ${errText}` });
+        setRunning(false);
+        onRunningChange(false);
+        return;
+      }
+
+      if (!outputRes.body) {
+        onOutput({ type: 'stderr', text: 'No output stream available' });
+        setRunning(false);
+        onRunningChange(false);
+        return;
+      }
+
+      const reader = outputRes.body.getReader();
       const decoder = new TextDecoder();
 
       function read(): Promise<void> {
@@ -71,6 +87,7 @@ export function MessageButton({ onOutput, onRunningChange }: Props) {
           if (done) {
             setRunning(false);
             onRunningChange(false);
+            onOutput({ type: 'exit', code: 0 });
             return;
           }
           const chunk = decoder.decode(value);

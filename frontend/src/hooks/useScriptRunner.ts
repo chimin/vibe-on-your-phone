@@ -5,11 +5,11 @@ export function useScriptRunner() {
   const [runs, setRuns] = useState<Record<string, RunInfo>>({});
   const abortRefs = useRef<Record<string, AbortController>>({});
 
-  const runScript = useCallback(async (script: string) => {
+  const runScript = useCallback(async (script: string, projectDir: string) => {
     const res = await fetch('/_sra/_api/scripts/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ script }),
+      body: JSON.stringify({ script, projectDir }),
     });
 
     if (!res.ok) {

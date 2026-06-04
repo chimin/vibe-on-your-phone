@@ -4,10 +4,11 @@ import type { Scripts } from '../types';
 interface Props {
   scripts: Scripts;
   running: Set<string>;
-  onSelect: (name: string) => void;
+  onSelect: (name: string, projectDir: string) => void;
+  projectDir: string;
 }
 
-export function PlayButton({ scripts, running, onSelect }: Props) {
+export function PlayButton({ scripts, running, onSelect, projectDir }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -66,7 +67,7 @@ export function PlayButton({ scripts, running, onSelect }: Props) {
               <li key={name}>
                 <button
                   onClick={() => {
-                    onSelect(name);
+                    onSelect(name, projectDir);
                     setOpen(false);
                   }}
                   disabled={running.has(name)}

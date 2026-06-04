@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 9902,
+    strictPort: true,
     proxy: {
       '/_sra/_api': 'http://localhost:9901'
     }

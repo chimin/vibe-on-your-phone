@@ -1,12 +1,11 @@
 import { spawn, ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 
-// Strip ANSI escape sequences and normalize line endings from PTY output
 function cleanOutput(raw: string): string {
   return raw
-    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')  // CSI sequences
-    .replace(/\x1b[()][AB012]/g, '')          // character set
-    .replace(/\x1b./g, '')                    // other escapes
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+    .replace(/\x1b[()][AB012]/g, '')
+    .replace(/\x1b./g, '')
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n');
 }
@@ -28,6 +27,14 @@ interface ProcessEntry {
 }
 
 const processes = new Map<string, ProcessEntry>();
+const MAX_BUFFER = 100;
+
+function pushOutput(entry: ProcessEntry, event: OutputEvent): void {
+  entry.outputBuffer.push(event);
+  if (entry.outputBuffer.length > MAX_BUFFER) {
+    entry.outputBuffer = entry.outputBuffer.slice(-MAX_BUFFER);
+  }
+}
 
 function generateRunId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -61,19 +68,19 @@ export function startProcess(scriptName: string, command: string, cwd: string): 
 
   child.stdout!.on('data', (data: Buffer) => {
     const event: OutputEvent = { type: 'stdout', text: data.toString() };
-    entry.outputBuffer.push(event);
+    pushOutput(entry, event);
     emitter.emit('output', event);
   });
 
   child.stderr!.on('data', (data: Buffer) => {
     const event: OutputEvent = { type: 'stderr', text: data.toString() };
-    entry.outputBuffer.push(event);
+    pushOutput(entry, event);
     emitter.emit('output', event);
   });
 
   child.on('close', (code: number) => {
     const event: OutputEvent = { type: 'exit', code };
-    entry.outputBuffer.push(event);
+    pushOutput(entry, event);
     entry.finished = true;
     emitter.emit('output', event);
     emitter.emit('done');
@@ -82,7 +89,7 @@ export function startProcess(scriptName: string, command: string, cwd: string): 
 
   child.on('error', (err: Error) => {
     const event: OutputEvent = { type: 'stderr', text: err.message };
-    entry.outputBuffer.push(event);
+    pushOutput(entry, event);
     entry.finished = true;
     emitter.emit('output', event);
     emitter.emit('done');
@@ -96,7 +103,6 @@ export function startCommand(command: string, cwd: string): string {
   const runId = generateRunId();
   const emitter = new EventEmitter();
 
-  // Use 'script' to provide a PTY so kilo produces output when not in a terminal
   const child = spawn('script', ['-q', '-c', command, '/dev/null'], {
     cwd,
     shell: false,
@@ -118,7 +124,7 @@ export function startCommand(command: string, cwd: string): string {
     const text = cleanOutput(data.toString());
     if (!text) return;
     const event: OutputEvent = { type: 'stdout', text };
-    entry.outputBuffer.push(event);
+    pushOutput(entry, event);
     emitter.emit('output', event);
   });
 
@@ -126,22 +132,21 @@ export function startCommand(command: string, cwd: string): string {
     const text = cleanOutput(data.toString());
     if (!text) return;
     const event: OutputEvent = { type: 'stderr', text };
-    entry.outputBuffer.push(event);
+    pushOutput(entry, event);
     emitter.emit('output', event);
   });
 
   child.on('close', (code: number) => {
     const event: OutputEvent = { type: 'exit', code };
-    entry.outputBuffer.push(event);
+    pushOutput(entry, event);
     entry.finished = true;
     emitter.emit('output', event);
     emitter.emit('done');
-    // Keep entry in map so late SSE subscribers can replay buffered output
   });
 
   child.on('error', (err: Error) => {
     const event: OutputEvent = { type: 'stderr', text: err.message };
-    entry.outputBuffer.push(event);
+    pushOutput(entry, event);
     entry.finished = true;
     emitter.emit('output', event);
     emitter.emit('done');

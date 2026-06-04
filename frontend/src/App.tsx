@@ -1,14 +1,19 @@
 import { useState, useMemo, useCallback } from 'react';
+import { useProjects } from './hooks/useProjects';
 import { useScripts } from './hooks/useScripts';
 import { useScriptRunner } from './hooks/useScriptRunner';
 import { PlayButton } from './components/PlayButton';
 import { MessageButton } from './components/MessageButton';
+import { GitButton } from './components/GitButton';
 import { OutputPanel } from './components/OutputPanel';
 import { KiloOutput } from './components/KiloOutput';
 import type { OutputLine } from './types';
 
 function App() {
-  const { scripts, error } = useScripts();
+  const { projects, defaultProject, error: projectsError } = useProjects();
+  const [selectedProject, setSelectedProject] = useState('');
+  const projectDir = selectedProject || defaultProject;
+  const { scripts, error: scriptsError } = useScripts(projectDir);
   const { runs, runScript, stopScript, removeRun } = useScriptRunner();
   const [kiloOutput, setKiloOutput] = useState<OutputLine[]>([]);
   const [kiloRunning, setKiloRunning] = useState(false);
@@ -19,18 +24,49 @@ function App() {
   );
 
   const handleKiloOutput = useCallback((line: OutputLine) => {
-    setKiloOutput((prev) => [...prev, line]);
+    setKiloOutput((prev) => {
+      if (prev.length === 0 && line.type !== 'exit') {
+        return [line];
+      }
+      return [...prev, line];
+    });
   }, []);
 
   const handleKiloRunningChange = useCallback((running: boolean) => {
+    if (running) {
+      setKiloOutput([]);
+    }
     setKiloRunning(running);
   }, []);
 
-  if (error) return <p>Error: {error}</p>;
-  if (!scripts) return <p>Loading...</p>;
+  if (projectsError) return <p>Error: {projectsError}</p>;
+  if (!projects.length) return <p>Loading...</p>;
 
   return (
     <div>
+      <div style={{ padding: '12px 16px', background: '#1e1e1e', borderBottom: '1px solid #333', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <label style={{ color: '#aaa', fontSize: '13px', fontWeight: 600 }}>Project:</label>
+        <select
+          value={selectedProject}
+          onChange={(e) => setSelectedProject(e.target.value)}
+          style={{
+            background: '#111',
+            color: '#d4d4d4',
+            border: '1px solid #333',
+            borderRadius: '4px',
+            padding: '6px 10px',
+            fontSize: '13px',
+            fontFamily: 'monospace',
+            cursor: 'pointer',
+          }}
+        >
+          <option value="">{defaultProject} (default)</option>
+          {projects.filter(p => p !== defaultProject).map((p) => (
+            <option key={p} value={p}>{p}</option>
+          ))}
+        </select>
+      </div>
+
       <KiloOutput output={kiloOutput} running={kiloRunning} onClose={() => setKiloOutput([])} />
 
       {Object.values(runs).map((run) => (
@@ -47,8 +83,17 @@ function App() {
         </div>
       ))}
 
-      <PlayButton scripts={scripts} running={runningScripts} onSelect={runScript} />
-      <MessageButton onOutput={handleKiloOutput} onRunningChange={handleKiloRunningChange} />
+      {scriptsError ? (
+        <p>Error: {scriptsError}</p>
+      ) : scripts ? (
+        <>
+          <PlayButton scripts={scripts} running={runningScripts} onSelect={(name) => runScript(name, projectDir)} projectDir={projectDir} />
+          <MessageButton onOutput={handleKiloOutput} onRunningChange={handleKiloRunningChange} projectDir={projectDir} />
+          <GitButton projectDir={projectDir} />
+        </>
+      ) : projectDir ? (
+        <p>Loading scripts...</p>
+      ) : null}
     </div>
   );
 }

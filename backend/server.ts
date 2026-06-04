@@ -4,6 +4,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { execSync } from 'child_process';
 import { startProcess, stopProcess, startCommand, releaseCommand, stopProcessByRunId, getProcessByRunId, listProcesses, killAllProcesses } from './processManager';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -12,20 +13,52 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 9901;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:9902';
-const PROJECT_DIR = '/home/chimin/works/shell-runner-app';
+const BASE_DIR = '/home/chimin/works';
+const DEFAULT_PROJECT = 'shell-runner-app';
+
+function getProjectDir(projectDir: string): string {
+  return path.join(BASE_DIR, projectDir);
+}
+
+function validateProject(projectDir: string): boolean {
+  const fullPath = getProjectDir(projectDir);
+  return fs.existsSync(path.join(fullPath, 'package.json'));
+}
 
 app.use(cors());
 app.use(express.json());
 
-app.get('/_sra/_api/scripts', (_req, res) => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, 'package.json'), 'utf-8'));
+app.get('/_sra/_api/projects', (_req, res) => {
+  try {
+    const projects = fs.readdirSync(BASE_DIR).filter((name) => {
+      return fs.statSync(path.join(BASE_DIR, name)).isDirectory() &&
+        fs.existsSync(path.join(BASE_DIR, name, 'package.json'));
+    });
+    res.json({ projects, default: DEFAULT_PROJECT });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+app.get('/_sra/_api/scripts', (req, res) => {
+  const projectDir = (req.query.projectDir as string) || DEFAULT_PROJECT;
+  if (!validateProject(projectDir)) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(getProjectDir(projectDir), 'package.json'), 'utf-8'));
   res.json(pkg.scripts);
 });
 
 app.post('/_sra/_api/scripts/run', (req, res) => {
-  const { script } = req.body as { script: string };
+  const { script, projectDir = DEFAULT_PROJECT } = req.body as { script: string; projectDir?: string };
 
-  const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, 'package.json'), 'utf-8'));
+  if (!validateProject(projectDir)) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(getProjectDir(projectDir), 'package.json'), 'utf-8'));
   const scripts = pkg.scripts as Record<string, string>;
 
   if (!scripts[script]) {
@@ -34,7 +67,7 @@ app.post('/_sra/_api/scripts/run', (req, res) => {
   }
 
   try {
-    const runId = startProcess(script, `npm run ${script}`, PROJECT_DIR);
+    const runId = startProcess(script, `npm run ${script}`, getProjectDir(projectDir));
     res.json({ runId, script });
   } catch (err) {
     res.status(409).json({ error: (err as Error).message });
@@ -46,7 +79,14 @@ app.get('/_sra/_api/scripts/output/:runId', (req, res) => {
   const entry = getProcessByRunId(runId);
 
   if (!entry) {
-    res.status(404).json({ error: 'Process not found' });
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    });
+    res.write(`data: ${JSON.stringify({ type: 'stderr', text: 'Process not found or already completed' })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: 'exit', code: 1 })}\n\n`);
+    res.end();
     return;
   }
 
@@ -93,25 +133,53 @@ app.post('/_sra/_api/scripts/stop/:runId', (req, res) => {
     return;
   }
 
-  const stopped = stopProcess(entry.name);
+  const stopped = stopProcessByRunId(runId);
   res.json({ stopped });
 });
 
 app.post('/_sra/_api/kilo', (req, res) => {
-  const { text } = req.body as { text: string };
+  const { text, projectDir = DEFAULT_PROJECT } = req.body as { text: string; projectDir?: string };
 
   if (!text) {
     res.status(400).json({ error: 'Text is required' });
     return;
   }
 
+  if (!validateProject(projectDir)) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+
   const command = `kilo run -c ${JSON.stringify(text)}`;
-  const runId = startCommand(command, PROJECT_DIR);
+  const runId = startCommand(command, getProjectDir(projectDir));
   res.json({ runId });
 });
 
-app.get('/_sra/_api/scripts/status', (_req, res) => {
-  res.json(listProcesses());
+app.get('/_sra/_api/git/changed', (req, res) => {
+  const { projectDir = DEFAULT_PROJECT } = req.query as { projectDir?: string };
+
+  if (!validateProject(projectDir)) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+
+  try {
+    const output = execSync('git status --porcelain', {
+      cwd: getProjectDir(projectDir),
+      encoding: 'utf-8',
+    });
+    const files = output
+      .split('\n')
+      .filter(Boolean)
+      .map((line: string) => {
+        const status = line.slice(0, 2);
+        const file = line.slice(3);
+        return { status, file };
+      });
+    res.json({ files });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
 });
 
 if (process.env.NODE_ENV === 'production') {
