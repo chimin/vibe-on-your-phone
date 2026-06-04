@@ -172,7 +172,7 @@ app.get('/_sra/_api/git/changed', (req, res) => {
       .split('\n')
       .filter(Boolean)
       .map((line: string) => {
-        const status = line.slice(0, 2);
+        const status = line.slice(0, 2).trim();
         const file = line.slice(3);
         return { status, file };
       });

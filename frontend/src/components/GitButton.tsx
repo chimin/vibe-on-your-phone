@@ -18,11 +18,14 @@ export function GitButton({ projectDir }: Props) {
   const { files, error, loading, fetchChanged } = useGitChanged(projectDir);
   const ref = useRef<HTMLDivElement>(null);
 
+  const fetchChangedRef = useRef(fetchChanged);
+  fetchChangedRef.current = fetchChanged;
+
   useEffect(() => {
     if (open) {
-      fetchChanged();
+      fetchChangedRef.current();
     }
-  }, [open, fetchChanged]);
+  }, [open]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {

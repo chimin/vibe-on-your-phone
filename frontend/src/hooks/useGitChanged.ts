@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 
 interface ChangedFile {
   status: string;
@@ -10,7 +10,7 @@ export function useGitChanged(projectDir: string) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const fetchChanged = async () => {
+  const fetchChanged = useCallback(async () => {
     if (!projectDir) return;
     setLoading(true);
     try {
@@ -25,7 +25,7 @@ export function useGitChanged(projectDir: string) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [projectDir]);
 
   return { files, error, loading, fetchChanged };
 }
