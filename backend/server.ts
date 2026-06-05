@@ -4,7 +4,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { execSync } from 'child_process';
+import { execSync, exec } from 'child_process';
 import { startProcess, stopProcess, releaseCommand, stopProcessByRunId, getProcessByRunId, listProcesses, killAllProcesses } from './processManager';
 import { startKilo, loadKiloState, getKiloRun, listKiloRuns, streamKiloOutput } from './kiloManager';
 
@@ -173,6 +173,32 @@ app.get('/_sra/_api/kilo/output/:runId', (req, res) => {
     return;
   }
   streamKiloOutput(run, req, res);
+});
+
+app.post('/_sra/_api/git/commit', (req, res) => {
+  const { message, projectDir = DEFAULT_PROJECT } = req.body as { message: string; projectDir?: string };
+
+  if (!message?.trim()) {
+    res.status(400).json({ error: 'Commit message is required' });
+    return;
+  }
+
+  if (!validateProject(projectDir)) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+
+  exec(
+    `git add -A && git commit -m ${JSON.stringify(message.trim())}`,
+    { cwd: getProjectDir(projectDir), timeout: 30000 },
+    (err, stdout, stderr) => {
+      if (err) {
+        res.status(500).json({ error: (stdout + stderr).trim() || err.message });
+        return;
+      }
+      res.json({ output: (stdout + stderr).trim() });
+    }
+  );
 });
 
 app.get('/_sra/_api/git/changed', (req, res) => {

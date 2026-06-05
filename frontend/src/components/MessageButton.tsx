@@ -223,12 +223,11 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
           ref={popupRef}
           style={{
             position: 'fixed',
-            bottom: 0,
+            bottom: '84px',
             left: 0,
             right: 0,
             background: '#1e1e1e',
-            borderTopLeftRadius: '12px',
-            borderTopRightRadius: '12px',
+            borderRadius: '12px',
             boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
             padding: '16px',
             maxHeight: '80vh',

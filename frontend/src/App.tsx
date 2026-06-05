@@ -94,7 +94,12 @@ function App() {
               onStatusChange={handleKiloStatus}
               projectDir={projectDir}
             />
-            <GitButton projectDir={projectDir} />
+            <GitButton
+              projectDir={projectDir}
+              onOutput={handleKiloOutput}
+              onReset={handleKiloReset}
+              onStatusChange={handleKiloStatus}
+            />
           </div>
         </>
       ) : projectDir ? (

@@ -1,8 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useGitChanged } from '../hooks/useGitChanged';
+import type { OutputLine, KiloStatus } from '../types';
 
 interface Props {
   projectDir: string;
+  onOutput: (line: OutputLine) => void;
+  onReset: () => void;
+  onStatusChange: (status: KiloStatus) => void;
 }
 
 const statusColor = (status: string) => {
@@ -13,11 +18,12 @@ const statusColor = (status: string) => {
   return '#d4d4d4';
 };
 
-export function GitButton({ projectDir }: Props) {
+export function GitButton({ projectDir, onOutput, onReset, onStatusChange }: Props) {
   const [open, setOpen] = useState(false);
   const { files, error, loading, fetchChanged } = useGitChanged(projectDir);
+  const [commitMessage, setCommitMessage] = useState('');
   const ref = useRef<HTMLDivElement>(null);
-
+  const popupRef = useRef<HTMLDivElement>(null);
   const fetchChangedRef = useRef(fetchChanged);
   fetchChangedRef.current = fetchChanged;
 
@@ -29,13 +35,48 @@ export function GitButton({ projectDir }: Props) {
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      if (
+        ref.current && !ref.current.contains(e.target as Node) &&
+        popupRef.current && !popupRef.current.contains(e.target as Node)
+      ) {
         setOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const handleCommit = async () => {
+    if (!commitMessage.trim()) return;
+
+    const msg = commitMessage.trim();
+    setOpen(false);
+    setCommitMessage('');
+    onReset();
+    onOutput({ type: 'stdout', text: `[git] commit -m "${msg}"\n` });
+    onStatusChange('running');
+
+    try {
+      const res = await fetch('/_sra/_api/git/commit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg, projectDir }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json() as { error: string };
+        onOutput({ type: 'stderr', text: err.error });
+        return;
+      }
+
+      const { output } = await res.json() as { output: string };
+      if (output) onOutput({ type: 'stdout', text: output + '\n' });
+    } catch (err) {
+      onOutput({ type: 'stderr', text: (err as Error).message });
+    } finally {
+      onStatusChange('idle');
+    }
+  };
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
@@ -60,21 +101,25 @@ export function GitButton({ projectDir }: Props) {
         </svg>
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
+          ref={popupRef}
           style={{
-            position: 'absolute',
-            bottom: '64px',
+            position: 'fixed',
+            bottom: '84px',
             left: 0,
+            right: 0,
             background: '#1e1e1e',
-            borderRadius: '8px',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
-            minWidth: '280px',
-            maxHeight: '400px',
-            overflow: 'auto',
+            borderRadius: '12px',
+            boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
+            padding: '16px',
+            maxHeight: '60vh',
+            display: 'flex',
+            flexDirection: 'column',
+            zIndex: 1001,
           }}
         >
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid #333', color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' as const, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ marginBottom: '8px', color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' as const, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
             <span>Changed Files</span>
             <button onClick={fetchChanged} style={{ background: 'none', border: 'none', color: '#aaa', cursor: 'pointer', fontSize: '12px' }}>Refresh</button>
           </div>
@@ -83,7 +128,7 @@ export function GitButton({ projectDir }: Props) {
           {!loading && !error && files.length === 0 && (
             <div style={{ padding: '16px', color: '#aaa' }}>No changed files</div>
           )}
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, overflow: 'auto' }}>
             {files.map((f, i) => (
               <li key={i} style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #222' }}>
                 <span style={{ color: statusColor(f.status), fontFamily: 'monospace', fontSize: '12px', minWidth: '20px', textAlign: 'center' }}>{f.status}</span>
@@ -91,7 +136,46 @@ export function GitButton({ projectDir }: Props) {
               </li>
             ))}
           </ul>
-        </div>
+          <div style={{ marginTop: '12px', borderTop: '1px solid #333', paddingTop: '12px', flexShrink: 0 }}>
+            <div style={{ color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' as const, marginBottom: '8px' }}>Commit</div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                type="text"
+                value={commitMessage}
+                onChange={(e) => setCommitMessage(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleCommit(); }}
+                placeholder="Commit message..."
+                style={{
+                  flex: 1,
+                  background: '#111',
+                  color: '#d4d4d4',
+                  border: '1px solid #333',
+                  borderRadius: '4px',
+                  padding: '8px',
+                  fontFamily: 'monospace',
+                  fontSize: '13px',
+                }}
+              />
+              <button
+                onClick={handleCommit}
+                disabled={!commitMessage.trim()}
+                style={{
+                  padding: '8px 16px',
+                  background: commitMessage.trim() ? '#d97706' : '#333',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: commitMessage.trim() ? 'pointer' : 'not-allowed',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Commit
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { Scripts } from '../types';
 
 interface Props {
@@ -45,24 +46,27 @@ export function PlayButton({ scripts, running, onSelect, projectDir }: Props) {
         </svg>
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
           style={{
-            position: 'absolute',
-            bottom: '64px',
+            position: 'fixed',
+            bottom: '84px',
             left: 0,
+            right: 0,
             background: '#1e1e1e',
-            borderRadius: '8px',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
-            minWidth: '320px',
-            maxHeight: '400px',
-            overflow: 'auto',
+            borderRadius: '12px',
+            boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
+            padding: '16px',
+            maxHeight: '60vh',
+            display: 'flex',
+            flexDirection: 'column',
+            zIndex: 1001,
           }}
         >
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid #333', color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' as const }}>
+          <div style={{ marginBottom: '8px', color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' as const }}>
             Run Script
           </div>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, overflow: 'auto' }}>
             {Object.keys(scripts).map((name) => (
               <li key={name}>
                 <button
@@ -89,7 +93,8 @@ export function PlayButton({ scripts, running, onSelect, projectDir }: Props) {
               </li>
             ))}
           </ul>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
