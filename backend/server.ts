@@ -152,9 +152,9 @@ app.post('/_sra/_api/kilo', (req, res) => {
   }
 
   const command = cli === 'claude'
-    ? `claude --continue -p --dangerously-skip-permissions ${JSON.stringify(text)}`
+    ? `claude -p --output-format stream-json --verbose --dangerously-skip-permissions ${JSON.stringify(text)}`
     : `kilo run -c ${JSON.stringify(text)}`;
-  const runId = startKilo(command, getProjectDir(projectDir));
+  const runId = startKilo(command, getProjectDir(projectDir), cli === 'claude' ? 'stream-json' : undefined);
   res.json({ runId });
 });
 

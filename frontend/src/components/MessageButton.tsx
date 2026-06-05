@@ -80,7 +80,7 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
         reader.read().then(({ done, value }) => {
           if (done) {
             const elapsed = Date.now() - startTimeRef.current;
-            onOutput({ type: 'stdout', text: `\nCompleted in ${formatDuration(elapsed)}\n` });
+            onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}` });
             setAndReportStatus('idle');
             activeRunIdRef.current = null;
             localStorage.removeItem(STORAGE_KEY);
@@ -93,7 +93,7 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
             onOutput(data);
             if (data.type === 'exit') {
               const elapsed = Date.now() - startTimeRef.current;
-              onOutput({ type: 'stdout', text: `\nCompleted in ${formatDuration(elapsed)}\n` });
+              onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}` });
               setAndReportStatus('idle');
               activeRunIdRef.current = null;
               localStorage.removeItem(STORAGE_KEY);
@@ -121,13 +121,13 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
     }, delayMs);
   }, [connectToRun]);
 
-  // On mount, check localStorage for an in-progress run
+  // On mount, reconnect to any in-progress run (reset + replay to avoid duplicating persisted output)
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return;
     activeRunIdRef.current = saved;
-    startTimeRef.current = Date.now(); // approximate — real start time unknown after reload
-    connectToRun(saved, false);
+    startTimeRef.current = Date.now();
+    connectToRun(saved, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -152,9 +152,9 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
     const commandText = text;
     setOpen(false);
     setText('');
-    onReset();
-    onOutput({ type: 'stdout', text: `[${cli}] > ${commandText}\n` });
+    onOutput({ type: 'command', text: `[${cli}] > ${commandText}` });
     startTimeRef.current = Date.now();
+    setAndReportStatus('running');
 
     try {
       const res = await fetch('/_sra/_api/kilo', {

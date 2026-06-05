@@ -5,7 +5,7 @@ export interface Scripts {
 }
 
 export interface OutputLine {
-  type: 'stdout' | 'stderr' | 'exit';
+  type: 'stdout' | 'stderr' | 'exit' | 'meta' | 'command';
   text?: string;
   code?: number;
 }

@@ -25,6 +25,7 @@ interface KiloRun {
   cwd: string;
   finished: boolean;
   exitCode: number | undefined;
+  format?: 'stream-json';
   emitter: EventEmitter;
 }
 
@@ -71,7 +72,35 @@ function attachWatcher(run: KiloRun) {
   check();
 }
 
-export function startKilo(command: string, cwd: string): string {
+function parseClaudeStreamLines(lines: string[]): string {
+  let out = '';
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    try {
+      const o = JSON.parse(line) as {
+        type: string;
+        message?: { content?: Array<{ type: string; text?: string; name?: string; input?: Record<string, unknown> }> };
+      };
+      if (o.type === 'assistant' && o.message) {
+        for (const b of o.message.content ?? []) {
+          if (b.type === 'text' && b.text) out += b.text;
+          if (b.type === 'tool_use') {
+            const i = b.input ?? {};
+            const detail = b.name === 'Bash'
+              ? ': ' + String(i['command'] ?? '').split('\n')[0].slice(0, 80)
+              : (i['file_path'] || i['pattern'] || i['path'])
+                ? ': ' + String(i['file_path'] ?? i['pattern'] ?? i['path']).slice(0, 80)
+                : '';
+            out += `\n[${b.name}${detail}]\n`;
+          }
+        }
+      }
+    } catch {}
+  }
+  return out;
+}
+
+export function startKilo(command: string, cwd: string, format?: 'stream-json'): string {
   fs.mkdirSync(LOG_DIR, { recursive: true });
   const runId = genId();
   const logFile = path.join(LOG_DIR, `${runId}.log`);
@@ -94,6 +123,7 @@ export function startKilo(command: string, cwd: string): string {
     runId, pid, logFile, exitFile,
     startTime: Date.now(), cwd,
     finished: false, exitCode: undefined,
+    format,
     emitter: new EventEmitter(),
   };
   runs.set(runId, run);
@@ -146,6 +176,7 @@ export function streamKiloOutput(run: KiloRun, req: Request, res: Response): voi
   let offset = 0;
   let closed = false;
   let watcher: fs.FSWatcher | null = null;
+  let lineBuffer = '';
 
   const send = (data: object) => {
     if (!closed) res.write(`data: ${JSON.stringify(data)}\n\n`);
@@ -160,13 +191,26 @@ export function streamKiloOutput(run: KiloRun, req: Request, res: Response): voi
       fs.readSync(fd, buf, 0, buf.length, offset);
       fs.closeSync(fd);
       offset = size;
-      const text = clean(buf.toString());
-      if (text) send({ type: 'stdout', text });
+      if (run.format === 'stream-json') {
+        lineBuffer += buf.toString();
+        const lines = lineBuffer.split('\n');
+        lineBuffer = lines.pop() ?? '';
+        const text = parseClaudeStreamLines(lines);
+        if (text) send({ type: 'stdout', text });
+      } else {
+        const text = clean(buf.toString());
+        if (text) send({ type: 'stdout', text });
+      }
     } catch {}
   };
 
   const end = (code: number) => {
     flush();
+    if (run.format === 'stream-json' && lineBuffer.trim()) {
+      const text = parseClaudeStreamLines([lineBuffer]);
+      lineBuffer = '';
+      if (text) send({ type: 'stdout', text });
+    }
     send({ type: 'exit', code });
     if (!closed) res.end();
     watcher?.close();
