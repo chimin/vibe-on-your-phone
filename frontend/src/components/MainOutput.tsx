@@ -25,7 +25,7 @@ const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = 
   reconnecting: { label: '↻ Reconnecting…', color: '#60a5fa' },
 };
 
-const BUTTON_BAR_HEIGHT = 96;
+const BUTTON_BAR_HEIGHT = 44;
 
 export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop, diffContent }: Props) {
   const ref = useRef<HTMLPreElement>(null);
@@ -170,20 +170,26 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
             }
             if (line.type === 'meta') {
               const isError = line.code !== undefined && line.code !== 0;
+              const isCompleted = line.text?.startsWith('Completed');
               const label = isError
                 ? line.text?.replace(/^Completed/, 'Terminated') + ` with error ${line.code}`
                 : line.text;
               const color = isError ? '#f87171' : '#6b7280';
               const borderColor = isError ? '#f8717133' : '#2a2a2a';
+              const bgColor = isError ? '#f8717108' : '#ffffff04';
+              const icon = isError ? '✗' : isCompleted ? '✓' : 'ℹ';
               return (
                 <div key={i} style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '10px',
                   margin: '10px 0',
+                  padding: '6px 10px',
+                  background: bgColor,
+                  borderRadius: '4px',
                   fontSize: '0.75rem',
                 }}>
-                  <span style={{ flex: 1, borderTop: `1px solid ${borderColor}` }} />
+                  <span style={{ color, fontWeight: 700 }}>{icon}</span>
                   <span style={{ color, fontWeight: 600, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
                     {label}
                   </span>

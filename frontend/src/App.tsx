@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useProjects } from './hooks/useProjects';
 import { useScripts } from './hooks/useScripts';
 import { useScriptRunner } from './hooks/useScriptRunner';
@@ -160,7 +161,7 @@ function App() {
         <p>Error: {scriptsError}</p>
       ) : scripts ? (
         <>
-          <div style={{ position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '16px', alignItems: 'center', zIndex: 1000 }}>
+          <div style={{ position: 'fixed', bottom: '6px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '8px', alignItems: 'center', zIndex: 1000 }}>
             <PlayButton scripts={scripts} running={runningScripts} onSelect={(name) => handleRunScript(name, projectDir)} projectDir={projectDir} />
             <MessageButton
               onOutput={handleMainOutput}
@@ -176,26 +177,26 @@ function App() {
               onCloseDiffs={handleCloseDiffs}
             />
             <div style={{ position: 'relative' }}>
-              {projectPopupOpen && (
+              {projectPopupOpen && createPortal(
                 <>
                   <div
                     style={{ position: 'fixed', inset: 0, zIndex: 999 }}
                     onClick={() => setProjectPopupOpen(false)}
                   />
                   <div style={{
-                    position: 'absolute',
-                    bottom: 'calc(100% + 10px)',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
+                    position: 'fixed',
+                    bottom: '48px',
+                    left: 0,
+                    right: 0,
                     background: '#1e1e1e',
-                    border: '1px solid #444',
-                    borderRadius: '8px',
-                    padding: '12px',
+                    borderRadius: '12px',
+                    boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
+                    padding: '16px',
                     zIndex: 1001,
-                    minWidth: '220px',
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+                    maxHeight: '60vh',
+                    overflow: 'auto',
                   }}>
-                    <label style={{ color: '#aaa', fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px' }}>Select Project</label>
+                    <label style={{ color: '#aaa', fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px', textTransform: 'uppercase' as const }}>Select Project</label>
                     <select
                       value={selectedProject}
                       onChange={(e) => { setSelectedProject(e.target.value); setProjectPopupOpen(false); }}
@@ -217,31 +218,30 @@ function App() {
                       ))}
                     </select>
                   </div>
-                </>
+                </>,
+                document.body
               )}
               <button
                 onClick={() => setProjectPopupOpen((v) => !v)}
-                title="Select project"
+                title={projectDir}
                 style={{
-                  width: '48px',
-                  height: '48px',
-                  borderRadius: '50%',
-                  border: '1px solid #444',
-                  background: projectPopupOpen ? '#333' : '#1e1e1e',
-                  color: '#d4d4d4',
-                  fontSize: '11px',
-                  fontFamily: 'monospace',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: '#4f46e5',
+                  color: '#fff',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  overflow: 'hidden',
-                  padding: '4px',
+                  padding: '0',
+                  flexShrink: 0,
                 }}
               >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '40px' }} title={projectDir}>
-                  {projectLabel}
-                </span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
+                </svg>
               </button>
             </div>
           </div>

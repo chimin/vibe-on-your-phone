@@ -111,17 +111,17 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff, on
       <button
         onClick={() => setOpen((v) => !v)}
         style={{
-          width: '56px',
-          height: '56px',
-          borderRadius: '50%',
-          background: '#d97706',
+          width: '32px',
+          height: '32px',
+          borderRadius: '6px',
+          background: '#4f46e5',
           color: '#fff',
           border: 'none',
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+          padding: '0',
         }}
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
@@ -134,13 +134,13 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff, on
           ref={popupRef}
           style={{
             position: 'fixed',
-            bottom: '84px',
+            bottom: '48px',
             left: 0,
             right: 0,
             background: '#1e1e1e',
             borderRadius: '12px',
             boxShadow: '0 -4px 20px rgba(0,0,0,0.4)',
-            padding: '16px',
+            padding: '12px',
             maxHeight: '60vh',
             display: 'flex',
             flexDirection: 'column',
