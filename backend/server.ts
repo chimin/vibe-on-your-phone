@@ -3,6 +3,7 @@ import cors from 'cors';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { fileURLToPath } from 'url';
 import { execSync, exec } from 'child_process';
 import { startProcess, stopProcess, releaseCommand, stopProcessByRunId, getProcessByRunId, listProcesses, killAllProcesses } from './processManager';
@@ -138,8 +139,81 @@ app.post('/_sra/_api/scripts/stop/:runId', (req, res) => {
   res.json({ stopped });
 });
 
+function getClaudeSessions(projectDir: string): Array<{ id: string; name: string; timestamp: string }> {
+  const fullPath = getProjectDir(projectDir);
+  const encoded = fullPath.replace(/\//g, '-');
+  const claudeProjectDir = path.join(os.homedir(), '.claude', 'projects', encoded);
+
+  if (!fs.existsSync(claudeProjectDir)) return [];
+
+  let files: Array<{ id: string; file: string; mtime: number }>;
+  try {
+    files = fs.readdirSync(claudeProjectDir)
+      .filter((f) => f.endsWith('.jsonl'))
+      .map((f) => {
+        const file = path.join(claudeProjectDir, f);
+        return { id: f.replace('.jsonl', ''), file, mtime: fs.statSync(file).mtimeMs };
+      })
+      .sort((a, b) => b.mtime - a.mtime)
+      .slice(0, 20);
+  } catch {
+    return [];
+  }
+
+  const sessions: Array<{ id: string; name: string; timestamp: string }> = [];
+  for (const { id, file } of files) {
+    let name = '';
+    let timestamp = '';
+    try {
+      const firstLine = fs.readFileSync(file, 'utf-8').split('\n')[0];
+      const o = JSON.parse(firstLine) as {
+        type: string;
+        operation?: string;
+        timestamp?: string;
+        content?: string;
+      };
+      if (o.type === 'queue-operation' && o.operation === 'enqueue') {
+        name = (o.content ?? '').slice(0, 80);
+        timestamp = o.timestamp ?? '';
+      }
+    } catch {}
+    sessions.push({ id, name, timestamp });
+  }
+  return sessions;
+}
+
+function getKiloSessions(projectDir: string): Array<{ id: string; name: string; timestamp: string }> {
+  try {
+    const out = execSync('kilo session list --format json -n 20', {
+      cwd: getProjectDir(projectDir),
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const rows = JSON.parse(out) as Array<{ id: string; title: string; updated: number }>;
+    return rows.map(({ id, title, updated }) => ({
+      id,
+      name: title,
+      timestamp: new Date(updated).toISOString(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+app.get('/_sra/_api/claude/sessions', (req, res) => {
+  const { projectDir = DEFAULT_PROJECT } = req.query as { projectDir?: string };
+  res.json(getClaudeSessions(projectDir));
+});
+
+app.get('/_sra/_api/kilo/sessions', (req, res) => {
+  const { projectDir = DEFAULT_PROJECT } = req.query as { projectDir?: string };
+  res.json(getKiloSessions(projectDir));
+});
+
 app.post('/_sra/_api/kilo', (req, res) => {
-  const { text, projectDir = DEFAULT_PROJECT, cli = 'kilo' } = req.body as { text: string; projectDir?: string; cli?: 'kilo' | 'claude' };
+  const { text, projectDir = DEFAULT_PROJECT, cli = 'kilo', sessionId } = req.body as {
+    text: string; projectDir?: string; cli?: 'kilo' | 'claude'; sessionId?: string;
+  };
 
   if (!text) {
     res.status(400).json({ error: 'Text is required' });
@@ -151,9 +225,14 @@ app.post('/_sra/_api/kilo', (req, res) => {
     return;
   }
 
-  const command = cli === 'claude'
-    ? `claude -p --output-format stream-json --verbose --dangerously-skip-permissions ${JSON.stringify(text)}`
-    : `kilo run -c ${JSON.stringify(text)}`;
+  let command: string;
+  if (cli === 'claude') {
+    const resumeFlag = sessionId ? `--resume ${JSON.stringify(sessionId)} ` : '';
+    command = `claude -p --output-format stream-json --verbose --dangerously-skip-permissions ${resumeFlag}${JSON.stringify(text)}`;
+  } else {
+    const sessionFlag = sessionId ? `--session ${JSON.stringify(sessionId)} ` : '-c ';
+    command = `kilo run ${sessionFlag}${JSON.stringify(text)}`;
+  }
   const runId = startKilo(command, getProjectDir(projectDir), cli === 'claude' ? 'stream-json' : undefined);
   res.json({ runId });
 });

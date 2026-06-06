@@ -6,7 +6,6 @@ import type { OutputLine, KiloStatus } from '../types';
 interface Props {
   projectDir: string;
   onOutput: (line: OutputLine) => void;
-  onReset: () => void;
   onStatusChange: (status: KiloStatus) => void;
 }
 
@@ -18,7 +17,7 @@ const statusColor = (status: string) => {
   return '#d4d4d4';
 };
 
-export function GitButton({ projectDir, onOutput, onReset, onStatusChange }: Props) {
+export function GitButton({ projectDir, onOutput, onStatusChange }: Props) {
   const [open, setOpen] = useState(false);
   const { files, error, loading, fetchChanged } = useGitChanged(projectDir);
   const [commitMessage, setCommitMessage] = useState('');
@@ -52,7 +51,6 @@ export function GitButton({ projectDir, onOutput, onReset, onStatusChange }: Pro
     const msg = commitMessage.trim();
     setOpen(false);
     setCommitMessage('');
-    onReset();
     onOutput({ type: 'command', variant: 'git', text: `git commit -m "${msg}"` });
     onStatusChange('running');
 

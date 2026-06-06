@@ -139,7 +139,6 @@ function App() {
             <GitButton
               projectDir={projectDir}
               onOutput={handleKiloOutput}
-              onReset={handleKiloReset}
               onStatusChange={handleKiloStatus}
             />
             <div style={{ position: 'relative' }}>

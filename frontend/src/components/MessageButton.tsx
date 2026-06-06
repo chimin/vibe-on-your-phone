@@ -4,6 +4,7 @@ import type { OutputLine, KiloStatus } from '../types';
 
 const STORAGE_KEY = 'kilo-run-id';
 const CLI_STORAGE_KEY = 'sra-cli-choice';
+const getSessionKey = (cli: CliChoice) => `sra-session-${cli}`;
 
 type CliChoice = 'kilo' | 'claude';
 
@@ -11,6 +12,12 @@ const CLI_CONFIG: Record<CliChoice, { label: string; color: string }> = {
   kilo:   { label: 'kilo',   color: '#d97706' },
   claude: { label: 'claude', color: '#7c3aed' },
 };
+
+interface ClaudeSession {
+  id: string;
+  name: string;
+  timestamp: string;
+}
 
 function formatDuration(ms: number): string {
   const secs = ms / 1000;
@@ -37,18 +44,55 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
     () => (localStorage.getItem(CLI_STORAGE_KEY) ?? 'kilo') as CliChoice
   );
   const [status, setStatus] = useState<KiloStatus>('idle');
+  const [sessions, setSessions] = useState<ClaudeSession[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [selectedSession, setSelectedSession] = useState<string>(
+    () => {
+      const initialCli = (localStorage.getItem(CLI_STORAGE_KEY) ?? 'kilo') as CliChoice;
+      return localStorage.getItem(getSessionKey(initialCli)) ?? '';
+    }
+  );
   const abortRef = useRef<AbortController | null>(null);
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onlineListenerRef = useRef<(() => void) | null>(null);
   const startTimeRef = useRef<number>(0);
   const activeRunIdRef = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
 
+  const fetchSessions = useCallback(async (forCli: CliChoice) => {
+    setSessionsLoading(true);
+    try {
+      const endpoint = forCli === 'claude'
+        ? `/_sra/_api/claude/sessions?projectDir=${encodeURIComponent(projectDir)}`
+        : `/_sra/_api/kilo/sessions?projectDir=${encodeURIComponent(projectDir)}`;
+      const res = await fetch(endpoint);
+      if (res.ok) {
+        const list = await res.json() as ClaudeSession[];
+        setSessions(list);
+        // If the saved session no longer exists, clear it; otherwise restore it
+        setSelectedSession((prev) => {
+          const saved = localStorage.getItem(getSessionKey(forCli)) ?? '';
+          const target = prev || saved;
+          if (target && !list.find((s) => s.id === target)) {
+            localStorage.removeItem(getSessionKey(forCli));
+            return '';
+          }
+          return target;
+        });
+      }
+    } catch {}
+    setSessionsLoading(false);
+  }, [projectDir]);
+
   const handleCliChange = useCallback((choice: CliChoice) => {
     setCli(choice);
     localStorage.setItem(CLI_STORAGE_KEY, choice);
-  }, []);
+    setSessions([]);
+    setSelectedSession(localStorage.getItem(getSessionKey(choice)) ?? '');
+    fetchSessions(choice);
+  }, [fetchSessions]);
 
   const setAndReportStatus = useCallback((s: KiloStatus) => {
     setStatus(s);
@@ -112,14 +156,28 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
     }
   }, [onOutput, onReset, setAndReportStatus]);
 
+  const cancelRetry = useCallback(() => {
+    if (retryRef.current) { clearTimeout(retryRef.current); retryRef.current = null; }
+    if (onlineListenerRef.current) {
+      window.removeEventListener('online', onlineListenerRef.current);
+      onlineListenerRef.current = null;
+    }
+  }, []);
+
   const scheduleRetry = useCallback((runId: string, delayMs = 3000) => {
-    if (retryRef.current) clearTimeout(retryRef.current);
-    retryRef.current = setTimeout(() => {
-      if (activeRunIdRef.current === runId) {
-        connectToRun(runId, true);
-      }
-    }, delayMs);
-  }, [connectToRun]);
+    cancelRetry();
+
+    const attempt = () => {
+      if (activeRunIdRef.current === runId) connectToRun(runId, true);
+    };
+
+    // Fire immediately when browser regains network
+    onlineListenerRef.current = attempt;
+    window.addEventListener('online', attempt, { once: true });
+
+    // Fallback: poll every delayMs in case the online event doesn't fire
+    retryRef.current = setTimeout(attempt, delayMs);
+  }, [cancelRetry, connectToRun]);
 
   // On mount, reconnect to any in-progress run (reset + replay to avoid duplicating persisted output)
   useEffect(() => {
@@ -131,9 +189,18 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Eagerly load sessions on mount so they're ready when the popup first opens
   useEffect(() => {
-    if (open) setTimeout(() => textareaRef.current?.focus(), 50);
-  }, [open]);
+    fetchSessions(cli);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => textareaRef.current?.focus(), 50);
+      fetchSessions(cli);
+    }
+  }, [open, cli, fetchSessions]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -157,10 +224,17 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
     setAndReportStatus('running');
 
     try {
+      const body: Record<string, string> = { text: commandText, projectDir, cli };
+      if (selectedSession) {
+        body.sessionId = selectedSession;
+        localStorage.setItem(getSessionKey(cli), selectedSession);
+      } else {
+        localStorage.removeItem(getSessionKey(cli));
+      }
       const res = await fetch('/_sra/_api/kilo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: commandText, projectDir, cli }),
+        body: JSON.stringify(body),
       });
 
       if (!res.ok) {
@@ -180,7 +254,7 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
 
   const handleStop = () => {
     abortRef.current?.abort();
-    if (retryRef.current) clearTimeout(retryRef.current);
+    cancelRetry();
     activeRunIdRef.current = null;
     localStorage.removeItem(STORAGE_KEY);
     setAndReportStatus('idle');
@@ -261,6 +335,40 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
                 </button>
               ))}
             </div>
+          </div>
+          <div style={{ marginBottom: '10px' }}>
+              <select
+                value={selectedSession}
+                disabled={sessionsLoading}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setSelectedSession(v);
+                  if (v) localStorage.setItem(getSessionKey(cli), v);
+                  else localStorage.removeItem(getSessionKey(cli));
+                }}
+                style={{
+                  width: '100%',
+                  background: '#111',
+                  color: '#d4d4d4',
+                  border: '1px solid #333',
+                  borderRadius: '4px',
+                  padding: '6px 8px',
+                  fontSize: '12px',
+                  fontFamily: 'monospace',
+                  cursor: 'pointer',
+                }}
+              >
+                <option value="">{sessionsLoading ? 'Loading sessions…' : 'New session'}</option>
+                {sessions.map((s) => {
+                  const date = s.timestamp ? new Date(s.timestamp).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                  const label = s.name || s.id.slice(0, 8);
+                  return (
+                    <option key={s.id} value={s.id}>
+                      {date ? `${date} — ` : ''}{label}
+                    </option>
+                  );
+                })}
+              </select>
           </div>
           <textarea
             ref={textareaRef}
