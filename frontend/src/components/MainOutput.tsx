@@ -113,8 +113,6 @@ const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = 
   reconnecting: { label: '↻ Reconnecting…', color: '#60a5fa' },
 };
 
-const BUTTON_BAR_HEIGHT = 44;
-
 export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop, diffContent, imageDiff }: Props) {
   const ref = useRef<HTMLPreElement>(null);
 
@@ -135,7 +133,7 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
       top: 0,
       left: 0,
       right: 0,
-      bottom: BUTTON_BAR_HEIGHT,
+      bottom: 0,
       zIndex: 500,
       display: 'flex',
       flexDirection: 'column',
