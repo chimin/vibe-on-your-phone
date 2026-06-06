@@ -8,6 +8,7 @@ export interface OutputLine {
   type: 'stdout' | 'stderr' | 'exit' | 'meta' | 'command';
   text?: string;
   code?: number;
+  variant?: 'git';
 }
 
 export interface RunInfo {

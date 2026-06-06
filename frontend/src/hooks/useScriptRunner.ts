@@ -5,7 +5,7 @@ export function useScriptRunner() {
   const [runs, setRuns] = useState<Record<string, RunInfo>>({});
   const abortRefs = useRef<Record<string, AbortController>>({});
 
-  const runScript = useCallback(async (script: string, projectDir: string) => {
+  const runScript = useCallback(async (script: string, projectDir: string): Promise<string> => {
     const tempId = `pending-${Date.now()}`;
     setRuns((prev) => ({
       ...prev,
@@ -91,6 +91,8 @@ export function useScriptRunner() {
           }));
         }
       });
+
+    return runId;
   }, []);
 
   const stopScript = useCallback(async (runId: string) => {

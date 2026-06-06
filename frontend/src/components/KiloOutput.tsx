@@ -1,9 +1,20 @@
 import { useEffect, useRef } from 'react';
 import type { OutputLine, KiloStatus } from '../types';
 
+export interface OutputTab {
+  id: string;
+  label: string;
+  running?: boolean;
+}
+
 interface Props {
   output: OutputLine[];
   status: KiloStatus;
+  tabs: OutputTab[];
+  selectedTab: string;
+  onSelectTab: (id: string) => void;
+  onCloseTab?: (id: string) => void;
+  onStop?: () => void;
 }
 
 const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = {
@@ -13,19 +24,19 @@ const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = 
   reconnecting: { label: '↻ Reconnecting…', color: '#60a5fa' },
 };
 
-// Height of the fixed button bar at the bottom (56px button + 20px bottom offset + 20px gap)
 const BUTTON_BAR_HEIGHT = 96;
 
-export function KiloOutput({ output, status }: Props) {
+export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop }: Props) {
   const ref = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
     ref.current?.scrollTo(0, ref.current.scrollHeight);
   }, [output]);
 
-  const bar = STATUS_BAR[status];
-  const visible = output.length > 0 || status !== 'idle';
-  if (!visible) return null;
+  if (tabs.length === 0) return null;
+
+  const bar = selectedTab === 'kilo' ? STATUS_BAR[status] : null;
+  const selectedTabInfo = tabs.find((t) => t.id === selectedTab);
 
   return (
     <div style={{
@@ -39,18 +50,69 @@ export function KiloOutput({ output, status }: Props) {
       flexDirection: 'column',
       background: '#111',
     }}>
-      {/* Header */}
+      {/* Tab bar */}
       <div style={{
         display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: '8px 16px',
+        alignItems: 'stretch',
         borderBottom: '1px solid #2a2a2a',
         flexShrink: 0,
+        overflowX: 'auto',
       }}>
-        <span style={{ color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Main Output
-        </span>
+        {tabs.map((tab) => (
+          <div
+            key={tab.id}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 14px',
+              cursor: 'pointer',
+              borderBottom: tab.id === selectedTab ? '2px solid #4f46e5' : '2px solid transparent',
+              color: tab.id === selectedTab ? '#d4d4d4' : '#666',
+              fontSize: '12px',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              whiteSpace: 'nowrap',
+              userSelect: 'none',
+              flexShrink: 0,
+            }}
+            onClick={() => onSelectTab(tab.id)}
+          >
+            {tab.running && (
+              <span style={{ color: '#22c55e', fontSize: '9px' }}>●</span>
+            )}
+            {tab.label}
+            {tab.id !== 'kilo' && !tab.running && onCloseTab && (
+              <span
+                style={{ color: '#555', cursor: 'pointer', fontSize: '16px', lineHeight: 1, marginLeft: '2px' }}
+                onClick={(e) => { e.stopPropagation(); onCloseTab(tab.id); }}
+              >
+                ×
+              </span>
+            )}
+          </div>
+        ))}
+
+        {selectedTabInfo && selectedTabInfo.id !== 'kilo' && selectedTabInfo.running && onStop && (
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', padding: '0 12px', flexShrink: 0 }}>
+            <button
+              onClick={onStop}
+              style={{
+                padding: '4px 10px',
+                background: '#7f1d1d',
+                color: '#fca5a5',
+                border: '1px solid #991b1b',
+                borderRadius: '4px',
+                fontSize: '11px',
+                cursor: 'pointer',
+                fontFamily: 'monospace',
+              }}
+            >
+              Stop
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Output */}
@@ -70,10 +132,17 @@ export function KiloOutput({ output, status }: Props) {
           wordBreak: 'break-word',
         }}
       >
-        {status === 'reconnecting' && output.length === 0 && (
+        {selectedTab === 'kilo' && status === 'reconnecting' && output.length === 0 && (
           <span style={{ color: '#60a5fa' }}>Replaying output…</span>
         )}
         {output.map((line, i) => {
+          if (line.type === 'exit') {
+            return (
+              <div key={i} style={{ color: line.code === 0 ? '#4ade80' : '#f87171', opacity: 0.7, fontSize: '0.75em', marginTop: '8px' }}>
+                Process exited with code {line.code}
+              </div>
+            );
+          }
           if (line.type === 'meta') {
             return (
               <div key={i} style={{
@@ -92,14 +161,15 @@ export function KiloOutput({ output, status }: Props) {
             );
           }
           if (line.type === 'command') {
+            const isGit = line.variant === 'git';
             return (
               <div key={i} style={{
                 margin: '12px 0 4px',
                 padding: '6px 10px',
-                background: '#0d2010',
-                borderLeft: '3px solid #059669',
+                background: isGit ? '#1a1200' : '#0d2010',
+                borderLeft: `3px solid ${isGit ? '#d97706' : '#059669'}`,
                 borderRadius: '0 4px 4px 0',
-                color: '#4ade80',
+                color: isGit ? '#fbbf24' : '#4ade80',
                 fontWeight: 700,
                 letterSpacing: '0.02em',
                 whiteSpace: 'pre-wrap',
@@ -117,7 +187,7 @@ export function KiloOutput({ output, status }: Props) {
         })}
       </pre>
 
-      {/* Status bar */}
+      {/* Status bar (kilo only) */}
       {bar && (
         <div style={{
           padding: '5px 16px',

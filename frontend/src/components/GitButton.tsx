@@ -53,7 +53,7 @@ export function GitButton({ projectDir, onOutput, onReset, onStatusChange }: Pro
     setOpen(false);
     setCommitMessage('');
     onReset();
-    onOutput({ type: 'stdout', text: `[git] commit -m "${msg}"\n` });
+    onOutput({ type: 'command', variant: 'git', text: `git commit -m "${msg}"` });
     onStatusChange('running');
 
     try {

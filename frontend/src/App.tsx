@@ -5,9 +5,9 @@ import { useScriptRunner } from './hooks/useScriptRunner';
 import { PlayButton } from './components/PlayButton';
 import { MessageButton } from './components/MessageButton';
 import { GitButton } from './components/GitButton';
-import { OutputPanel } from './components/OutputPanel';
 import { KiloOutput } from './components/KiloOutput';
 import type { OutputLine, KiloStatus } from './types';
+import type { OutputTab } from './components/KiloOutput';
 
 const KILO_OUTPUT_KEY = 'sra-kilo-output';
 const MAX_OUTPUT = 1000;
@@ -30,8 +30,8 @@ function App() {
   const { runs, runScript, stopScript, removeRun } = useScriptRunner();
   const [kiloOutput, setKiloOutput] = useState<OutputLine[]>(loadSavedOutput);
   const [kiloStatus, setKiloStatus] = useState<KiloStatus>('idle');
+  const [selectedOutput, setSelectedOutput] = useState<string>('kilo');
 
-  // Persist output to localStorage, capped at MAX_OUTPUT items
   useEffect(() => {
     if (kiloOutput.length === 0) {
       localStorage.removeItem(KILO_OUTPUT_KEY);
@@ -59,11 +59,51 @@ function App() {
 
   const handleKiloReset = useCallback(() => {
     setKiloOutput([]);
+    setSelectedOutput('kilo');
   }, []);
 
   const handleKiloStatus = useCallback((s: KiloStatus) => {
     setKiloStatus(s);
   }, []);
+
+  const handleRunScript = useCallback(async (name: string, dir: string) => {
+    const runId = await runScript(name, dir);
+    setSelectedOutput(runId);
+  }, [runScript]);
+
+  const handleRemoveRun = useCallback((runId: string) => {
+    removeRun(runId);
+    setSelectedOutput((prev) => (prev === runId ? 'kilo' : prev));
+  }, [removeRun]);
+
+  const tabs = useMemo((): OutputTab[] => {
+    const result: OutputTab[] = [];
+    if (kiloOutput.length > 0 || kiloStatus !== 'idle') {
+      result.push({ id: 'kilo', label: 'Main', running: kiloStatus === 'running' });
+    }
+    for (const run of Object.values(runs)) {
+      result.push({ id: run.runId, label: run.script, running: run.running });
+    }
+    return result;
+  }, [kiloOutput, kiloStatus, runs]);
+
+  // If the selected tab no longer exists, fall back to first available
+  useEffect(() => {
+    if (tabs.length > 0 && !tabs.find((t) => t.id === selectedOutput)) {
+      setSelectedOutput(tabs[0].id);
+    }
+  }, [tabs, selectedOutput]);
+
+  const currentOutput = useMemo(() => {
+    if (selectedOutput === 'kilo') return kiloOutput;
+    return runs[selectedOutput]?.output ?? [];
+  }, [selectedOutput, kiloOutput, runs]);
+
+  const handleStop = useMemo(() => {
+    if (selectedOutput === 'kilo') return undefined;
+    if (!runs[selectedOutput]?.running) return undefined;
+    return () => stopScript(selectedOutput);
+  }, [selectedOutput, runs, stopScript]);
 
   if (projectsError) return <p>Error: {projectsError}</p>;
   if (!projects.length) return <p>Loading...</p>;
@@ -74,28 +114,22 @@ function App() {
 
   return (
     <div>
-      <KiloOutput output={kiloOutput} status={kiloStatus} />
-
-      {Object.values(runs).map((run) => (
-        <div key={run.runId}>
-          <h3>{run.script}</h3>
-          <OutputPanel
-            output={run.output}
-            running={run.running}
-            onStop={() => stopScript(run.runId)}
-          />
-          {!run.running && (
-            <button onClick={() => removeRun(run.runId)}>Close</button>
-          )}
-        </div>
-      ))}
+      <KiloOutput
+        output={currentOutput}
+        status={kiloStatus}
+        tabs={tabs}
+        selectedTab={selectedOutput}
+        onSelectTab={setSelectedOutput}
+        onCloseTab={handleRemoveRun}
+        onStop={handleStop}
+      />
 
       {scriptsError ? (
         <p>Error: {scriptsError}</p>
       ) : scripts ? (
         <>
           <div style={{ position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '16px', alignItems: 'center', zIndex: 1000 }}>
-            <PlayButton scripts={scripts} running={runningScripts} onSelect={(name) => runScript(name, projectDir)} projectDir={projectDir} />
+            <PlayButton scripts={scripts} running={runningScripts} onSelect={(name) => handleRunScript(name, projectDir)} projectDir={projectDir} />
             <MessageButton
               onOutput={handleKiloOutput}
               onReset={handleKiloReset}

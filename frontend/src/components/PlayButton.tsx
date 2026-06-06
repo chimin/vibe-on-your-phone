@@ -12,10 +12,15 @@ interface Props {
 export function PlayButton({ scripts, running, onSelect, projectDir }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        ref.current && !ref.current.contains(target) &&
+        popupRef.current && !popupRef.current.contains(target)
+      ) {
         setOpen(false);
       }
     }
@@ -48,6 +53,7 @@ export function PlayButton({ scripts, running, onSelect, projectDir }: Props) {
 
       {open && createPortal(
         <div
+          ref={popupRef}
           style={{
             position: 'fixed',
             bottom: '84px',
