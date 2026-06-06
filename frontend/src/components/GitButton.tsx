@@ -99,8 +99,7 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff }: 
       exitCode = 1;
     } finally {
       const elapsed = Date.now() - startTime;
-      onOutput({ type: 'exit', code: exitCode });
-      onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}` });
+      onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}`, code: exitCode });
       onStatusChange('idle');
     }
   };

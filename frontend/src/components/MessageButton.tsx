@@ -124,7 +124,7 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
         reader.read().then(({ done, value }) => {
           if (done) {
             const elapsed = Date.now() - startTimeRef.current;
-            onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}` });
+            onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}`, code: 0 });
             setAndReportStatus('idle');
             activeRunIdRef.current = null;
             localStorage.removeItem(STORAGE_KEY);
@@ -134,15 +134,15 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
           for (const part of chunk.split('\n\n').filter(Boolean)) {
             if (!part.startsWith('data: ')) continue;
             const data = JSON.parse(part.slice(6)) as OutputLine;
-            onOutput(data);
             if (data.type === 'exit') {
               const elapsed = Date.now() - startTimeRef.current;
-              onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}` });
+              onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}`, code: data.code });
               setAndReportStatus('idle');
               activeRunIdRef.current = null;
               localStorage.removeItem(STORAGE_KEY);
               return;
             }
+            onOutput(data);
           }
           return read();
         });

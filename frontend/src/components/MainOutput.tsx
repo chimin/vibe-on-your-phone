@@ -169,6 +169,12 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
               );
             }
             if (line.type === 'meta') {
+              const isError = line.code !== undefined && line.code !== 0;
+              const label = isError
+                ? line.text?.replace(/^Completed/, 'Terminated') + ` with error ${line.code}`
+                : line.text;
+              const color = isError ? '#f87171' : '#6b7280';
+              const borderColor = isError ? '#f8717133' : '#2a2a2a';
               return (
                 <div key={i} style={{
                   display: 'flex',
@@ -177,11 +183,11 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
                   margin: '10px 0',
                   fontSize: '0.75rem',
                 }}>
-                  <span style={{ flex: 1, borderTop: '1px solid #2a2a2a' }} />
-                  <span style={{ color: '#6b7280', fontWeight: 600, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-                    {line.text}
+                  <span style={{ flex: 1, borderTop: `1px solid ${borderColor}` }} />
+                  <span style={{ color, fontWeight: 600, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+                    {label}
                   </span>
-                  <span style={{ flex: 1, borderTop: '1px solid #2a2a2a' }} />
+                  <span style={{ flex: 1, borderTop: `1px solid ${borderColor}` }} />
                 </div>
               );
             }

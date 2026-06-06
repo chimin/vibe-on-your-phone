@@ -14,7 +14,7 @@ const MAX_OUTPUT = 1000;
 
 function loadSavedOutput(): OutputLine[] {
   try {
-    const raw = localStorage.getItem(MAIN_OUTPUT_KEY);
+    const raw = localStorage.getItem(MAIN_OUTPUT_KEY) ?? localStorage.getItem('sra-kilo-output');
     return raw ? (JSON.parse(raw) as OutputLine[]) : [];
   } catch {
     return [];
