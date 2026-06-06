@@ -5,16 +5,16 @@ import { useScriptRunner } from './hooks/useScriptRunner';
 import { PlayButton } from './components/PlayButton';
 import { MessageButton } from './components/MessageButton';
 import { GitButton } from './components/GitButton';
-import { KiloOutput } from './components/KiloOutput';
+import { MainOutput } from './components/MainOutput';
 import type { OutputLine, KiloStatus } from './types';
-import type { OutputTab } from './components/KiloOutput';
+import type { OutputTab } from './components/MainOutput';
 
-const KILO_OUTPUT_KEY = 'sra-kilo-output';
+const MAIN_OUTPUT_KEY = 'sra-main-output';
 const MAX_OUTPUT = 1000;
 
 function loadSavedOutput(): OutputLine[] {
   try {
-    const raw = localStorage.getItem(KILO_OUTPUT_KEY);
+    const raw = localStorage.getItem(MAIN_OUTPUT_KEY);
     return raw ? (JSON.parse(raw) as OutputLine[]) : [];
   } catch {
     return [];
@@ -28,43 +28,44 @@ function App() {
   const projectDir = selectedProject || defaultProject;
   const { scripts, error: scriptsError } = useScripts(projectDir);
   const { runs, runScript, stopScript, removeRun } = useScriptRunner();
-  const [kiloOutput, setKiloOutput] = useState<OutputLine[]>(loadSavedOutput);
-  const [kiloStatus, setKiloStatus] = useState<KiloStatus>('idle');
-  const [selectedOutput, setSelectedOutput] = useState<string>('kilo');
+  const [mainOutput, setMainOutput] = useState<OutputLine[]>(loadSavedOutput);
+  const [mainStatus, setMainStatus] = useState<KiloStatus>('idle');
+  const [selectedOutput, setSelectedOutput] = useState<string>('main');
   const [diffs, setDiffs] = useState<Record<string, { file: string; diff: string }>>({});
 
   useEffect(() => {
-    if (kiloOutput.length === 0) {
-      localStorage.removeItem(KILO_OUTPUT_KEY);
+    if (mainOutput.length === 0) {
+      localStorage.removeItem(MAIN_OUTPUT_KEY);
       return;
     }
     try {
-      const capped = kiloOutput.length > MAX_OUTPUT ? kiloOutput.slice(-MAX_OUTPUT) : kiloOutput;
-      localStorage.setItem(KILO_OUTPUT_KEY, JSON.stringify(capped));
+      const capped = mainOutput.length > MAX_OUTPUT ? mainOutput.slice(-MAX_OUTPUT) : mainOutput;
+      localStorage.setItem(MAIN_OUTPUT_KEY, JSON.stringify(capped));
     } catch {
-      localStorage.removeItem(KILO_OUTPUT_KEY);
+      localStorage.removeItem(MAIN_OUTPUT_KEY);
     }
-  }, [kiloOutput]);
+  }, [mainOutput]);
 
   const runningScripts = useMemo(
     () => new Set(Object.values(runs).filter((r) => r.running).map((r) => r.script)),
     [runs]
   );
 
-  const handleKiloOutput = useCallback((line: OutputLine) => {
-    setKiloOutput((prev) => {
+  const handleMainOutput = useCallback((line: OutputLine) => {
+    setMainOutput((prev) => {
       const next = prev.length === 0 && line.type !== 'exit' ? [line] : [...prev, line];
       return next.length > MAX_OUTPUT ? next.slice(-MAX_OUTPUT) : next;
     });
   }, []);
 
-  const handleKiloReset = useCallback(() => {
-    setKiloOutput([]);
-    setSelectedOutput('kilo');
+  const handleMainReset = useCallback(() => {
+    setMainOutput([]);
+    setSelectedOutput('main');
   }, []);
 
-  const handleKiloStatus = useCallback((s: KiloStatus) => {
-    setKiloStatus(s);
+  const handleMainStatus = useCallback((s: KiloStatus) => {
+    setMainStatus(s);
+    if (s === 'running') setSelectedOutput('main');
   }, []);
 
   const handleRunScript = useCallback(async (name: string, dir: string) => {
@@ -74,7 +75,7 @@ function App() {
 
   const handleRemoveRun = useCallback((runId: string) => {
     removeRun(runId);
-    setSelectedOutput((prev) => (prev === runId ? 'kilo' : prev));
+    setSelectedOutput((prev) => (prev === runId ? 'main' : prev));
   }, [removeRun]);
 
   const handleOpenDiff = useCallback((file: string, diff: string) => {
@@ -90,7 +91,7 @@ function App() {
         delete next[tabId];
         return next;
       });
-      setSelectedOutput((prev) => (prev === tabId ? 'kilo' : prev));
+      setSelectedOutput((prev) => (prev === tabId ? 'main' : prev));
     } else {
       handleRemoveRun(tabId);
     }
@@ -98,8 +99,8 @@ function App() {
 
   const tabs = useMemo((): OutputTab[] => {
     const result: OutputTab[] = [];
-    if (kiloOutput.length > 0 || kiloStatus !== 'idle') {
-      result.push({ id: 'kilo', label: 'Main', running: kiloStatus === 'running' });
+    if (mainOutput.length > 0 || mainStatus !== 'idle') {
+      result.push({ id: 'main', label: 'Main Output', running: mainStatus === 'running' });
     }
     for (const run of Object.values(runs)) {
       result.push({ id: run.runId, label: run.script, running: run.running });
@@ -108,7 +109,7 @@ function App() {
       result.push({ id: tabId, label: file.split('/').pop() ?? file, running: false });
     }
     return result;
-  }, [kiloOutput, kiloStatus, runs, diffs]);
+  }, [mainOutput, mainStatus, runs, diffs]);
 
   const currentDiff = diffs[selectedOutput]?.diff;
 
@@ -120,12 +121,12 @@ function App() {
   }, [tabs, selectedOutput]);
 
   const currentOutput = useMemo(() => {
-    if (selectedOutput === 'kilo') return kiloOutput;
+    if (selectedOutput === 'main') return mainOutput;
     return runs[selectedOutput]?.output ?? [];
-  }, [selectedOutput, kiloOutput, runs]);
+  }, [selectedOutput, mainOutput, runs]);
 
   const handleStop = useMemo(() => {
-    if (selectedOutput === 'kilo') return undefined;
+    if (selectedOutput === 'main') return undefined;
     if (!runs[selectedOutput]?.running) return undefined;
     return () => stopScript(selectedOutput);
   }, [selectedOutput, runs, stopScript]);
@@ -139,9 +140,9 @@ function App() {
 
   return (
     <div>
-      <KiloOutput
+      <MainOutput
         output={currentOutput}
-        status={kiloStatus}
+        status={mainStatus}
         tabs={tabs}
         selectedTab={selectedOutput}
         onSelectTab={setSelectedOutput}
@@ -157,15 +158,15 @@ function App() {
           <div style={{ position: 'fixed', bottom: '20px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '16px', alignItems: 'center', zIndex: 1000 }}>
             <PlayButton scripts={scripts} running={runningScripts} onSelect={(name) => handleRunScript(name, projectDir)} projectDir={projectDir} />
             <MessageButton
-              onOutput={handleKiloOutput}
-              onReset={handleKiloReset}
-              onStatusChange={handleKiloStatus}
+              onOutput={handleMainOutput}
+              onReset={handleMainReset}
+              onStatusChange={handleMainStatus}
               projectDir={projectDir}
             />
             <GitButton
               projectDir={projectDir}
-              onOutput={handleKiloOutput}
-              onStatusChange={handleKiloStatus}
+              onOutput={handleMainOutput}
+              onStatusChange={handleMainStatus}
               onOpenDiff={handleOpenDiff}
             />
             <div style={{ position: 'relative' }}>

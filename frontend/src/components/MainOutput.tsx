@@ -27,7 +27,7 @@ const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = 
 
 const BUTTON_BAR_HEIGHT = 96;
 
-export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop, diffContent }: Props) {
+export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop, diffContent }: Props) {
   const ref = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onC
 
   if (tabs.length === 0) return null;
 
-  const bar = selectedTab === 'kilo' ? STATUS_BAR[status] : null;
+  const bar = selectedTab === 'main' ? STATUS_BAR[status] : null;
   const selectedTabInfo = tabs.find((t) => t.id === selectedTab);
 
   return (
@@ -84,7 +84,7 @@ export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onC
               <span style={{ color: '#22c55e', fontSize: '9px' }}>●</span>
             )}
             {tab.label}
-            {tab.id !== 'kilo' && !tab.running && onCloseTab && (
+            {tab.id !== 'main' && !tab.running && onCloseTab && (
               <span
                 style={{ color: '#555', cursor: 'pointer', fontSize: '16px', lineHeight: 1, marginLeft: '2px' }}
                 onClick={(e) => { e.stopPropagation(); onCloseTab(tab.id); }}
@@ -95,7 +95,7 @@ export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onC
           </div>
         ))}
 
-        {selectedTabInfo && selectedTabInfo.id !== 'kilo' && selectedTabInfo.running && onStop && (
+        {selectedTabInfo && selectedTabInfo.id !== 'main' && selectedTabInfo.running && onStop && (
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', padding: '0 12px', flexShrink: 0 }}>
             <button
               onClick={onStop}
@@ -157,7 +157,7 @@ export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onC
             wordBreak: 'break-word',
           }}
         >
-          {selectedTab === 'kilo' && status === 'reconnecting' && output.length === 0 && (
+          {selectedTab === 'main' && status === 'reconnecting' && output.length === 0 && (
             <span style={{ color: '#60a5fa' }}>Replaying output…</span>
           )}
           {output.map((line, i) => {
@@ -213,7 +213,7 @@ export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onC
         </pre>
       )}
 
-      {/* Status bar (kilo only) */}
+      {/* Status bar (main output only) */}
       {bar && (
         <div style={{
           padding: '5px 16px',
