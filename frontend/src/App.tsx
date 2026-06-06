@@ -84,6 +84,11 @@ function App() {
     setSelectedOutput(tabId);
   }, []);
 
+  const handleCloseDiffs = useCallback(() => {
+    setDiffs({});
+    setSelectedOutput((prev) => (prev.startsWith('diff:') ? 'main' : prev));
+  }, []);
+
   const handleCloseTab = useCallback((tabId: string) => {
     if (tabId.startsWith('diff:')) {
       setDiffs((prev) => {
@@ -168,6 +173,7 @@ function App() {
               onOutput={handleMainOutput}
               onStatusChange={handleMainStatus}
               onOpenDiff={handleOpenDiff}
+              onCloseDiffs={handleCloseDiffs}
             />
             <div style={{ position: 'relative' }}>
               {projectPopupOpen && (

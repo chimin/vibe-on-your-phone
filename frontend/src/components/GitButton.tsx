@@ -8,6 +8,7 @@ interface Props {
   onOutput: (line: OutputLine) => void;
   onStatusChange: (status: KiloStatus) => void;
   onOpenDiff: (file: string, diff: string) => void;
+  onCloseDiffs: () => void;
 }
 
 function formatDuration(ms: number): string {
@@ -29,7 +30,7 @@ const statusColor = (status: string) => {
   return '#d4d4d4';
 };
 
-export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff }: Props) {
+export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff, onCloseDiffs }: Props) {
   const [open, setOpen] = useState(false);
   const { files, error, loading, fetchChanged } = useGitChanged(projectDir);
   const [commitMessage, setCommitMessage] = useState('');
@@ -93,6 +94,7 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff }: 
       } else {
         const { output } = await res.json() as { output: string };
         if (output) onOutput({ type: 'stdout', text: output + '\n' });
+        onCloseDiffs();
       }
     } catch (err) {
       onOutput({ type: 'stderr', text: (err as Error).message });
@@ -166,7 +168,7 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff }: 
               </li>
             ))}
           </ul>
-          <div style={{ marginTop: '12px', borderTop: '1px solid #333', paddingTop: '12px', flexShrink: 0 }}>
+          {files.length > 0 && <div style={{ marginTop: '12px', borderTop: '1px solid #333', paddingTop: '12px', flexShrink: 0 }}>
             <div style={{ color: '#aaa', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase' as const, marginBottom: '8px' }}>Commit</div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <input
@@ -203,7 +205,7 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff }: 
                 Commit
               </button>
             </div>
-          </div>
+          </div>}
         </div>,
         document.body
       )}
