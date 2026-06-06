@@ -289,6 +289,34 @@ app.get('/_sra/_api/git/diff', (req, res) => {
   }
 });
 
+app.get('/_sra/_api/git/image-diff', (req, res) => {
+  const { projectDir = DEFAULT_PROJECT, file } = req.query as { projectDir?: string; file?: string };
+
+  if (!validateProject(projectDir)) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+
+  if (!file) {
+    res.status(400).json({ error: 'file is required' });
+    return;
+  }
+
+  const cwd = getProjectDir(projectDir);
+
+  let current: string | null = null;
+  try {
+    current = fs.readFileSync(path.join(cwd, file)).toString('base64');
+  } catch {}
+
+  let old: string | null = null;
+  try {
+    old = execSync(`git show HEAD:${JSON.stringify(file)}`, { cwd, encoding: 'buffer' }).toString('base64');
+  } catch {}
+
+  res.json({ current, old });
+});
+
 app.post('/_sra/_api/git/commit', (req, res) => {
   const { message, projectDir = DEFAULT_PROJECT } = req.body as { message: string; projectDir?: string };
 

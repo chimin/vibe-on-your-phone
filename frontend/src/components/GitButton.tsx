@@ -7,9 +7,11 @@ interface Props {
   projectDir: string;
   onOutput: (line: OutputLine) => void;
   onStatusChange: (status: KiloStatus) => void;
-  onOpenDiff: (file: string, diff: string) => void;
+  onOpenDiff: (file: string, diff: string, imageData?: { current: string | null; old: string | null }) => void;
   onCloseDiffs: () => void;
 }
+
+const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|svg|webp|bmp|ico|tiff?)$/i;
 
 function formatDuration(ms: number): string {
   const secs = ms / 1000;
@@ -48,10 +50,18 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff, on
   const handleFileClick = async (file: string) => {
     setOpen(false);
     try {
-      const res = await fetch(`/_sra/_api/git/diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
-      if (res.ok) {
-        const data = await res.json() as { diff: string };
-        onOpenDiff(file, data.diff);
+      if (IMAGE_EXTENSIONS.test(file)) {
+        const res = await fetch(`/_sra/_api/git/image-diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
+        if (res.ok) {
+          const data = await res.json() as { current: string | null; old: string | null };
+          onOpenDiff(file, '', { current: data.current, old: data.old });
+        }
+      } else {
+        const res = await fetch(`/_sra/_api/git/diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
+        if (res.ok) {
+          const data = await res.json() as { diff: string };
+          onOpenDiff(file, data.diff);
+        }
       }
     } catch {}
   };

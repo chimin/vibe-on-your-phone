@@ -32,7 +32,7 @@ function App() {
   const [mainOutput, setMainOutput] = useState<OutputLine[]>(loadSavedOutput);
   const [mainStatus, setMainStatus] = useState<KiloStatus>('idle');
   const [selectedOutput, setSelectedOutput] = useState<string>('main');
-  const [diffs, setDiffs] = useState<Record<string, { file: string; diff: string }>>({});
+  const [diffs, setDiffs] = useState<Record<string, { file: string; diff: string; isImage?: boolean; imageNew?: string | null; imageOld?: string | null }>>({});
 
   useEffect(() => {
     if (mainOutput.length === 0) {
@@ -79,9 +79,9 @@ function App() {
     setSelectedOutput((prev) => (prev === runId ? 'main' : prev));
   }, [removeRun]);
 
-  const handleOpenDiff = useCallback((file: string, diff: string) => {
+  const handleOpenDiff = useCallback((file: string, diff: string, imageData?: { current: string | null; old: string | null }) => {
     const tabId = `diff:${file}`;
-    setDiffs((prev) => ({ ...prev, [tabId]: { file, diff } }));
+    setDiffs((prev) => ({ ...prev, [tabId]: { file, diff, isImage: !!imageData, imageNew: imageData?.current, imageOld: imageData?.old } }));
     setSelectedOutput(tabId);
   }, []);
 
@@ -117,7 +117,11 @@ function App() {
     return result;
   }, [mainOutput, mainStatus, runs, diffs]);
 
-  const currentDiff = diffs[selectedOutput]?.diff;
+  const currentDiffEntry = diffs[selectedOutput];
+  const currentDiff = currentDiffEntry?.isImage ? undefined : currentDiffEntry?.diff;
+  const currentImageDiff = currentDiffEntry?.isImage
+    ? { current: currentDiffEntry.imageNew ?? null, old: currentDiffEntry.imageOld ?? null, ext: currentDiffEntry.file.split('.').pop() ?? '' }
+    : undefined;
 
   // If the selected tab no longer exists, fall back to first available
   useEffect(() => {
@@ -155,6 +159,7 @@ function App() {
         onCloseTab={handleCloseTab}
         onStop={handleStop}
         diffContent={currentDiff}
+        imageDiff={currentImageDiff}
       />
 
       {scriptsError ? (

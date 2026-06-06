@@ -1,10 +1,16 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { OutputLine, KiloStatus } from '../types';
 
 export interface OutputTab {
   id: string;
   label: string;
   running?: boolean;
+}
+
+interface ImageDiff {
+  current: string | null;
+  old: string | null;
+  ext: string;
 }
 
 interface Props {
@@ -16,6 +22,77 @@ interface Props {
   onCloseTab?: (id: string) => void;
   onStop?: () => void;
   diffContent?: string;
+  imageDiff?: ImageDiff;
+}
+
+const IMAGE_MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+  tiff: 'image/tiff',
+  tif: 'image/tiff',
+};
+
+function ImageDiffView({ imageDiff }: { imageDiff: ImageDiff }) {
+  const [showNew, setShowNew] = useState(true);
+  const mime = IMAGE_MIME[imageDiff.ext.toLowerCase()] ?? 'image/png';
+  const src = showNew
+    ? (imageDiff.current ? `data:${mime};base64,${imageDiff.current}` : null)
+    : (imageDiff.old ? `data:${mime};base64,${imageDiff.old}` : null);
+
+  return (
+    <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 16px' }}>
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
+        <button
+          onClick={() => setShowNew(true)}
+          style={{
+            padding: '6px 20px',
+            background: showNew ? '#4f46e5' : '#2a2a2a',
+            color: '#fff',
+            border: `1px solid ${showNew ? '#4f46e5' : '#444'}`,
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontWeight: showNew ? 600 : 400,
+            fontSize: '13px',
+          }}
+        >
+          New
+        </button>
+        <button
+          onClick={() => setShowNew(false)}
+          disabled={!imageDiff.old}
+          style={{
+            padding: '6px 20px',
+            background: !showNew ? '#4f46e5' : '#2a2a2a',
+            color: imageDiff.old ? '#fff' : '#555',
+            border: `1px solid ${!showNew ? '#4f46e5' : '#444'}`,
+            borderRadius: '4px',
+            cursor: imageDiff.old ? 'pointer' : 'not-allowed',
+            fontWeight: !showNew ? 600 : 400,
+            fontSize: '13px',
+          }}
+        >
+          Old
+        </button>
+      </div>
+      {src ? (
+        <img
+          src={src}
+          alt={showNew ? 'New version' : 'Old version'}
+          style={{ maxWidth: '100%', maxHeight: 'calc(100% - 60px)', objectFit: 'contain', borderRadius: '4px' }}
+        />
+      ) : (
+        <div style={{ color: '#6b7280', fontSize: '13px' }}>
+          {showNew ? 'File not found on disk' : 'No previous version in git'}
+        </div>
+      )}
+    </div>
+  );
 }
 
 const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = {
@@ -27,7 +104,7 @@ const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = 
 
 const BUTTON_BAR_HEIGHT = 44;
 
-export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop, diffContent }: Props) {
+export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop, diffContent, imageDiff }: Props) {
   const ref = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
@@ -116,8 +193,10 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
         )}
       </div>
 
-      {/* Output / Diff */}
-      {diffContent !== undefined ? (
+      {/* Output / Diff / Image */}
+      {imageDiff !== undefined ? (
+        <ImageDiffView key={selectedTab} imageDiff={imageDiff} />
+      ) : diffContent !== undefined ? (
         <pre
           style={{
             flex: 1,
