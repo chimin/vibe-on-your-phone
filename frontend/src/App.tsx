@@ -26,6 +26,7 @@ function App() {
   const { projects, defaultProject, error: projectsError } = useProjects();
   const [selectedProject, setSelectedProject] = useState('');
   const [projectPopupOpen, setProjectPopupOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const projectDir = selectedProject || defaultProject;
   const { scripts, error: scriptsError } = useScripts(projectDir);
   const { runs, runScript, stopScript, removeRun } = useScriptRunner();
@@ -204,7 +205,14 @@ function App() {
                     <label style={{ color: '#aaa', fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px', textTransform: 'uppercase' as const }}>Select Project</label>
                     <select
                       value={selectedProject}
-                      onChange={(e) => { setSelectedProject(e.target.value); setProjectPopupOpen(false); }}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSelectedProject(val);
+                        setProjectPopupOpen(false);
+                        const label = val ? val.split('/').pop() : defaultProject.split('/').pop();
+                        setToast(`Switched to ${label}`);
+                        setTimeout(() => setToast(null), 2000);
+                      }}
                       style={{
                         width: '100%',
                         background: '#111',
@@ -254,6 +262,27 @@ function App() {
       ) : projectDir ? (
         <p>Loading scripts...</p>
       ) : null}
+
+      {toast && (
+        <div style={{
+          position: 'fixed',
+          bottom: '46px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: '#4f46e5',
+          color: '#fff',
+          padding: '8px 16px',
+          borderRadius: '8px',
+          fontSize: '13px',
+          fontWeight: 600,
+          zIndex: 2000,
+          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+          whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+        }}>
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

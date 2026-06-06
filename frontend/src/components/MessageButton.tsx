@@ -71,16 +71,15 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
       if (res.ok) {
         const list = await res.json() as ClaudeSession[];
         setSessions(list);
-        // If the saved session no longer exists, clear it; otherwise restore it
-        setSelectedSession((prev) => {
-          const saved = localStorage.getItem(getSessionKey(forCli)) ?? '';
-          const target = prev || saved;
-          if (target && !list.find((s) => s.id === target)) {
-            localStorage.removeItem(getSessionKey(forCli));
-            return '';
-          }
-          return target;
-        });
+        // Restore the last selected session for this CLI if it still exists
+        const saved = localStorage.getItem(getSessionKey(forCli)) ?? '';
+        if (saved && list.find((s) => s.id === saved)) {
+          setSelectedSession(saved);
+        } else if (saved) {
+          // Saved session no longer exists, clear it
+          localStorage.removeItem(getSessionKey(forCli));
+          setSelectedSession('');
+        }
       }
     } catch {}
     setSessionsLoading(false);
@@ -195,12 +194,13 @@ export function MessageButton({ onOutput, onReset, onStatusChange, projectDir }:
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Restore last selected session when popup opens or CLI changes
   useEffect(() => {
     if (open) {
-      setTimeout(() => textareaRef.current?.focus(), 50);
-      fetchSessions(cli);
+      const saved = localStorage.getItem(getSessionKey(cli)) ?? '';
+      if (saved) setSelectedSession(saved);
     }
-  }, [open, cli, fetchSessions]);
+  }, [open, cli]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {

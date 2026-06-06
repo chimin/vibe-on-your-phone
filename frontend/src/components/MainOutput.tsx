@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OutputLine, KiloStatus } from '../types';
 
+const pulseKeyframes = `
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes pulse-bar {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+`;
+
 export interface OutputTab {
   id: string;
   label: string;
@@ -117,6 +128,8 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
   const selectedTabInfo = tabs.find((t) => t.id === selectedTab);
 
   return (
+    <>
+    <style>{pulseKeyframes}</style>
     <div style={{
       position: 'fixed',
       top: 0,
@@ -158,7 +171,7 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
             onClick={() => onSelectTab(tab.id)}
           >
             {tab.running && (
-              <span style={{ color: '#22c55e', fontSize: '9px' }}>●</span>
+              <span style={{ color: '#22c55e', fontSize: '9px', animation: 'pulse-dot 1s ease-in-out infinite' }}>●</span>
             )}
             {tab.label}
             {tab.id !== 'main' && !tab.running && onCloseTab && (
@@ -315,10 +328,12 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
           fontWeight: 600,
           fontFamily: 'monospace',
           flexShrink: 0,
+          animation: bar.label.includes('Running') ? 'pulse-bar 1.5s ease-in-out infinite' : undefined,
         }}>
           {bar.label}
         </div>
       )}
     </div>
+    </>
   );
 }
