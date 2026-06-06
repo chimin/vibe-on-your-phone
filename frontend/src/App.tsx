@@ -31,6 +31,7 @@ function App() {
   const [kiloOutput, setKiloOutput] = useState<OutputLine[]>(loadSavedOutput);
   const [kiloStatus, setKiloStatus] = useState<KiloStatus>('idle');
   const [selectedOutput, setSelectedOutput] = useState<string>('kilo');
+  const [diffs, setDiffs] = useState<Record<string, { file: string; diff: string }>>({});
 
   useEffect(() => {
     if (kiloOutput.length === 0) {
@@ -76,6 +77,25 @@ function App() {
     setSelectedOutput((prev) => (prev === runId ? 'kilo' : prev));
   }, [removeRun]);
 
+  const handleOpenDiff = useCallback((file: string, diff: string) => {
+    const tabId = `diff:${file}`;
+    setDiffs((prev) => ({ ...prev, [tabId]: { file, diff } }));
+    setSelectedOutput(tabId);
+  }, []);
+
+  const handleCloseTab = useCallback((tabId: string) => {
+    if (tabId.startsWith('diff:')) {
+      setDiffs((prev) => {
+        const next = { ...prev };
+        delete next[tabId];
+        return next;
+      });
+      setSelectedOutput((prev) => (prev === tabId ? 'kilo' : prev));
+    } else {
+      handleRemoveRun(tabId);
+    }
+  }, [handleRemoveRun]);
+
   const tabs = useMemo((): OutputTab[] => {
     const result: OutputTab[] = [];
     if (kiloOutput.length > 0 || kiloStatus !== 'idle') {
@@ -84,8 +104,13 @@ function App() {
     for (const run of Object.values(runs)) {
       result.push({ id: run.runId, label: run.script, running: run.running });
     }
+    for (const [tabId, { file }] of Object.entries(diffs)) {
+      result.push({ id: tabId, label: file.split('/').pop() ?? file, running: false });
+    }
     return result;
-  }, [kiloOutput, kiloStatus, runs]);
+  }, [kiloOutput, kiloStatus, runs, diffs]);
+
+  const currentDiff = diffs[selectedOutput]?.diff;
 
   // If the selected tab no longer exists, fall back to first available
   useEffect(() => {
@@ -120,8 +145,9 @@ function App() {
         tabs={tabs}
         selectedTab={selectedOutput}
         onSelectTab={setSelectedOutput}
-        onCloseTab={handleRemoveRun}
+        onCloseTab={handleCloseTab}
         onStop={handleStop}
+        diffContent={currentDiff}
       />
 
       {scriptsError ? (
@@ -140,6 +166,7 @@ function App() {
               projectDir={projectDir}
               onOutput={handleKiloOutput}
               onStatusChange={handleKiloStatus}
+              onOpenDiff={handleOpenDiff}
             />
             <div style={{ position: 'relative' }}>
               {projectPopupOpen && (

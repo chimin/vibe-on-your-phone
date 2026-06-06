@@ -15,6 +15,7 @@ interface Props {
   onSelectTab: (id: string) => void;
   onCloseTab?: (id: string) => void;
   onStop?: () => void;
+  diffContent?: string;
 }
 
 const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = {
@@ -26,7 +27,7 @@ const STATUS_BAR: Record<KiloStatus, { label: string; color: string } | null> = 
 
 const BUTTON_BAR_HEIGHT = 96;
 
-export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop }: Props) {
+export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onCloseTab, onStop, diffContent }: Props) {
   const ref = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
@@ -115,77 +116,102 @@ export function KiloOutput({ output, status, tabs, selectedTab, onSelectTab, onC
         )}
       </div>
 
-      {/* Output */}
-      <pre
-        ref={ref}
-        style={{
-          flex: 1,
-          overflow: 'auto',
-          margin: 0,
-          padding: '12px 16px',
-          background: '#111',
-          color: '#d4d4d4',
-          fontFamily: 'monospace',
-          fontSize: '0.8rem',
-          textAlign: 'left',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-        }}
-      >
-        {selectedTab === 'kilo' && status === 'reconnecting' && output.length === 0 && (
-          <span style={{ color: '#60a5fa' }}>Replaying output…</span>
-        )}
-        {output.map((line, i) => {
-          if (line.type === 'exit') {
-            return (
-              <div key={i} style={{ color: line.code === 0 ? '#4ade80' : '#f87171', opacity: 0.7, fontSize: '0.75em', marginTop: '8px' }}>
-                Process exited with code {line.code}
-              </div>
-            );
-          }
-          if (line.type === 'meta') {
-            return (
-              <div key={i} style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                margin: '10px 0',
-                fontSize: '0.75rem',
-              }}>
-                <span style={{ flex: 1, borderTop: '1px solid #2a2a2a' }} />
-                <span style={{ color: '#6b7280', fontWeight: 600, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+      {/* Output / Diff */}
+      {diffContent !== undefined ? (
+        <pre
+          style={{
+            flex: 1,
+            overflow: 'auto',
+            margin: 0,
+            padding: '12px 8px',
+            background: '#111',
+            fontFamily: 'monospace',
+            fontSize: '0.8rem',
+            textAlign: 'left',
+          }}
+        >
+          {diffContent ? diffContent.split('\n').map((line, i) => {
+            const color = line.startsWith('+') && !line.startsWith('+++') ? '#4ade80'
+              : line.startsWith('-') && !line.startsWith('---') ? '#f87171'
+              : line.startsWith('@@') ? '#60a5fa'
+              : '#6b7280';
+            return <div key={i} style={{ color, whiteSpace: 'pre' }}>{line}</div>;
+          }) : (
+            <span style={{ color: '#6b7280' }}>No diff available</span>
+          )}
+        </pre>
+      ) : (
+        <pre
+          ref={ref}
+          style={{
+            flex: 1,
+            overflow: 'auto',
+            margin: 0,
+            padding: '12px 16px',
+            background: '#111',
+            color: '#d4d4d4',
+            fontFamily: 'monospace',
+            fontSize: '0.8rem',
+            textAlign: 'left',
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+          }}
+        >
+          {selectedTab === 'kilo' && status === 'reconnecting' && output.length === 0 && (
+            <span style={{ color: '#60a5fa' }}>Replaying output…</span>
+          )}
+          {output.map((line, i) => {
+            if (line.type === 'exit') {
+              return (
+                <div key={i} style={{ color: line.code === 0 ? '#4ade80' : '#f87171', opacity: 0.7, fontSize: '0.75em', marginTop: '8px' }}>
+                  Process exited with code {line.code}
+                </div>
+              );
+            }
+            if (line.type === 'meta') {
+              return (
+                <div key={i} style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  margin: '10px 0',
+                  fontSize: '0.75rem',
+                }}>
+                  <span style={{ flex: 1, borderTop: '1px solid #2a2a2a' }} />
+                  <span style={{ color: '#6b7280', fontWeight: 600, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+                    {line.text}
+                  </span>
+                  <span style={{ flex: 1, borderTop: '1px solid #2a2a2a' }} />
+                </div>
+              );
+            }
+            if (line.type === 'command') {
+              const isGit = line.variant === 'git';
+              return (
+                <div key={i} style={{
+                  margin: '12px 0 4px',
+                  padding: '6px 10px',
+                  background: isGit ? '#1a1200' : '#0d2010',
+                  borderLeft: `3px solid ${isGit ? '#d97706' : '#059669'}`,
+                  borderRadius: '0 4px 4px 0',
+                  color: isGit ? '#fbbf24' : '#4ade80',
+                  fontWeight: 700,
+                  letterSpacing: '0.02em',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}>
                   {line.text}
-                </span>
-                <span style={{ flex: 1, borderTop: '1px solid #2a2a2a' }} />
-              </div>
-            );
-          }
-          if (line.type === 'command') {
-            const isGit = line.variant === 'git';
+                </div>
+              );
+            }
             return (
-              <div key={i} style={{
-                margin: '12px 0 4px',
-                padding: '6px 10px',
-                background: isGit ? '#1a1200' : '#0d2010',
-                borderLeft: `3px solid ${isGit ? '#d97706' : '#059669'}`,
-                borderRadius: '0 4px 4px 0',
-                color: isGit ? '#fbbf24' : '#4ade80',
-                fontWeight: 700,
-                letterSpacing: '0.02em',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}>
+              <div key={i} style={{ color: line.type === 'stderr' ? '#f87171' : undefined }}>
                 {line.text}
               </div>
             );
-          }
-          return (
-            <div key={i} style={{ color: line.type === 'stderr' ? '#f87171' : undefined }}>
-              {line.text}
-            </div>
-          );
-        })}
-      </pre>
+          })}
+        </pre>
+      )}
 
       {/* Status bar (kilo only) */}
       {bar && (

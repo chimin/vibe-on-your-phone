@@ -7,6 +7,18 @@ interface Props {
   projectDir: string;
   onOutput: (line: OutputLine) => void;
   onStatusChange: (status: KiloStatus) => void;
+  onOpenDiff: (file: string, diff: string) => void;
+}
+
+function formatDuration(ms: number): string {
+  const secs = ms / 1000;
+  if (secs < 60) return `${secs.toFixed(1)} sec`;
+  const mins = Math.floor(secs / 60);
+  const remainSecs = Math.round(secs % 60);
+  if (mins < 60) return remainSecs > 0 ? `${mins} min ${remainSecs} sec` : `${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  const remainMins = mins % 60;
+  return remainMins > 0 ? `${hrs} hr ${remainMins} min` : `${hrs} hr`;
 }
 
 const statusColor = (status: string) => {
@@ -17,7 +29,7 @@ const statusColor = (status: string) => {
   return '#d4d4d4';
 };
 
-export function GitButton({ projectDir, onOutput, onStatusChange }: Props) {
+export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff }: Props) {
   const [open, setOpen] = useState(false);
   const { files, error, loading, fetchChanged } = useGitChanged(projectDir);
   const [commitMessage, setCommitMessage] = useState('');
@@ -31,6 +43,17 @@ export function GitButton({ projectDir, onOutput, onStatusChange }: Props) {
       fetchChangedRef.current();
     }
   }, [open]);
+
+  const handleFileClick = async (file: string) => {
+    setOpen(false);
+    try {
+      const res = await fetch(`/_sra/_api/git/diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
+      if (res.ok) {
+        const data = await res.json() as { diff: string };
+        onOpenDiff(file, data.diff);
+      }
+    } catch {}
+  };
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -53,7 +76,9 @@ export function GitButton({ projectDir, onOutput, onStatusChange }: Props) {
     setCommitMessage('');
     onOutput({ type: 'command', variant: 'git', text: `git commit -m "${msg}"` });
     onStatusChange('running');
+    const startTime = Date.now();
 
+    let exitCode = 0;
     try {
       const res = await fetch('/_sra/_api/git/commit', {
         method: 'POST',
@@ -64,14 +89,18 @@ export function GitButton({ projectDir, onOutput, onStatusChange }: Props) {
       if (!res.ok) {
         const err = await res.json() as { error: string };
         onOutput({ type: 'stderr', text: err.error });
-        return;
+        exitCode = 1;
+      } else {
+        const { output } = await res.json() as { output: string };
+        if (output) onOutput({ type: 'stdout', text: output + '\n' });
       }
-
-      const { output } = await res.json() as { output: string };
-      if (output) onOutput({ type: 'stdout', text: output + '\n' });
     } catch (err) {
       onOutput({ type: 'stderr', text: (err as Error).message });
+      exitCode = 1;
     } finally {
+      const elapsed = Date.now() - startTime;
+      onOutput({ type: 'exit', code: exitCode });
+      onOutput({ type: 'meta', text: `Completed in ${formatDuration(elapsed)}` });
       onStatusChange('idle');
     }
   };
@@ -128,7 +157,11 @@ export function GitButton({ projectDir, onOutput, onStatusChange }: Props) {
           )}
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, overflow: 'auto' }}>
             {files.map((f, i) => (
-              <li key={i} style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #222' }}>
+              <li
+                key={i}
+                onClick={() => handleFileClick(f.file)}
+                style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #222', cursor: 'pointer' }}
+              >
                 <span style={{ color: statusColor(f.status), fontFamily: 'monospace', fontSize: '12px', minWidth: '20px', textAlign: 'center' }}>{f.status}</span>
                 <span style={{ color: '#d4d4d4', fontSize: '13px', fontFamily: 'monospace' }}>{f.file}</span>
               </li>

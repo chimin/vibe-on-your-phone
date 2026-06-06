@@ -254,6 +254,41 @@ app.get('/_sra/_api/kilo/output/:runId', (req, res) => {
   streamKiloOutput(run, req, res);
 });
 
+app.get('/_sra/_api/git/diff', (req, res) => {
+  const { projectDir = DEFAULT_PROJECT, file } = req.query as { projectDir?: string; file?: string };
+
+  if (!validateProject(projectDir)) {
+    res.status(404).json({ error: 'Project not found' });
+    return;
+  }
+
+  if (!file) {
+    res.status(400).json({ error: 'file is required' });
+    return;
+  }
+
+  try {
+    const cwd = getProjectDir(projectDir);
+    let diff: string;
+    try {
+      diff = execSync(`git diff HEAD -- ${JSON.stringify(file)}`, { cwd, encoding: 'utf-8' });
+    } catch {
+      diff = '';
+    }
+    // For untracked files, show the full file content as an addition
+    if (!diff) {
+      try {
+        diff = execSync(`git diff --no-index /dev/null ${JSON.stringify(file)}`, { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
+      } catch (e) {
+        diff = (e as { stdout?: string }).stdout ?? '';
+      }
+    }
+    res.json({ diff });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
 app.post('/_sra/_api/git/commit', (req, res) => {
   const { message, projectDir = DEFAULT_PROJECT } = req.body as { message: string; projectDir?: string };
 
