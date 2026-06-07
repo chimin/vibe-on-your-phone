@@ -487,6 +487,33 @@ export function MessageButton({
               <>
                 <div style={{ marginBottom: '6px' }}>
                   <select
+                    value={selectedProject}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      onSelectProject(val);
+                      const label = val ? val.split('/').pop() : defaultProject.split('/').pop();
+                      onShowToast(`Switched to ${label}`);
+                    }}
+                    style={{
+                      width: '100%',
+                      background: '#111',
+                      color: '#d4d4d4',
+                      border: '1px solid #333',
+                      borderRadius: '4px',
+                      padding: '4px 6px',
+                      fontSize: '12px',
+                      fontFamily: 'monospace',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <option value="">{defaultProject} (default)</option>
+                    {projects.filter(p => p !== defaultProject).map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ marginBottom: '6px' }}>
+                  <select
                     value={selectedSession}
                     disabled={sessionsLoading}
                     onChange={(e) => {
@@ -673,51 +700,11 @@ export function MessageButton({
               </>
             )}
 
-            {/* Project tab */}
-            {activeTab === 'project' && (
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0, overflow: 'auto' }}>
-                {[defaultProject, ...projects.filter((p) => p !== defaultProject)].map((p) => {
-                  const isActive = p === (selectedProject || defaultProject);
-                  return (
-                    <li key={p}>
-                      <button
-                        onClick={() => {
-                          const val = p === defaultProject ? '' : p;
-                          onSelectProject(val);
-                          setOpen(false);
-                          onShowToast(`Switched to ${p.split('/').pop()}`);
-                        }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          width: '100%',
-                          padding: '8px 10px',
-                          background: isActive ? '#1a1a2e' : 'none',
-                          border: 'none',
-                          borderLeft: `3px solid ${isActive ? '#4f46e5' : 'transparent'}`,
-                          color: isActive ? '#a5b4fc' : '#d4d4d4',
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          fontSize: '13px',
-                          fontFamily: 'monospace',
-                        }}
-                      >
-                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.split('/').pop()}</span>
-                        {p === defaultProject && <span style={{ fontSize: '10px', color: '#555', flexShrink: 0 }}>default</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
             {/* Tab bar at bottom */}
             <div style={{ display: 'flex', gap: '2px', marginTop: '8px', background: '#111', borderRadius: '4px', padding: '2px', flexShrink: 0 }}>
               <button style={tabStyle('command')} onClick={() => setActiveTab('command')}>Command</button>
               <button style={tabStyle('scripts')} onClick={() => setActiveTab('scripts')}>Scripts</button>
               <button style={tabStyle('git')} onClick={() => setActiveTab('git')}>Git</button>
-              <button style={tabStyle('project')} onClick={() => setActiveTab('project')}>Project</button>
             </div>
           </div>
         </>,
