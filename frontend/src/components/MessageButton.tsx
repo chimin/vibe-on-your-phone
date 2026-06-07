@@ -108,7 +108,7 @@ export function MessageButton({
   });
   const actualPos = btnPos ?? getDefaultPos();
 
-  const { files: gitFiles, error: gitError, loading: gitLoading, fetchChanged } = useGitChanged(projectDir);
+  const { files: gitFiles, fetchChanged } = useGitChanged(projectDir);
 
   const fetchSessions = useCallback(async (forCli: CliChoice) => {
     setSessionsLoading(true);
@@ -236,8 +236,10 @@ export function MessageButton({
 
   useEffect(() => {
     if (open) {
+      setActiveTab('command');
       const saved = localStorage.getItem(getSessionKey(cli)) ?? '';
       if (saved) setSelectedSession(saved);
+      setTimeout(() => textareaRef.current?.focus(), 0);
     }
   }, [open, cli]);
 
@@ -673,36 +675,41 @@ export function MessageButton({
 
             {/* Project tab */}
             {activeTab === 'project' && (
-              <div style={{ overflow: 'auto' }}>
-                <label style={{ color: '#aaa', fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '6px', textTransform: 'uppercase' as const }}>Select Project</label>
-                <select
-                  value={selectedProject}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSelectedProject(val);
-                    setOpen(false);
-                    const label = val ? val.split('/').pop() : defaultProject.split('/').pop();
-                    setToast(`Switched to ${label}`);
-                    setTimeout(() => setToast(null), 2000);
-                  }}
-                  style={{
-                    width: '100%',
-                    background: '#111',
-                    color: '#d4d4d4',
-                    border: '1px solid #333',
-                    borderRadius: '4px',
-                    padding: '4px 8px',
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <option value="">{defaultProject} (default)</option>
-                  {projects.filter(p => p !== defaultProject).map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
-              </div>
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0, overflow: 'auto' }}>
+                {[defaultProject, ...projects.filter((p) => p !== defaultProject)].map((p) => {
+                  const isActive = p === (selectedProject || defaultProject);
+                  return (
+                    <li key={p}>
+                      <button
+                        onClick={() => {
+                          const val = p === defaultProject ? '' : p;
+                          onSelectProject(val);
+                          setOpen(false);
+                          onShowToast(`Switched to ${p.split('/').pop()}`);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          width: '100%',
+                          padding: '8px 10px',
+                          background: isActive ? '#1a1a2e' : 'none',
+                          border: 'none',
+                          borderLeft: `3px solid ${isActive ? '#4f46e5' : 'transparent'}`,
+                          color: isActive ? '#a5b4fc' : '#d4d4d4',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          fontSize: '13px',
+                          fontFamily: 'monospace',
+                        }}
+                      >
+                        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.split('/').pop()}</span>
+                        {p === defaultProject && <span style={{ fontSize: '10px', color: '#555', flexShrink: 0 }}>default</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
 
             {/* Tab bar at bottom */}
