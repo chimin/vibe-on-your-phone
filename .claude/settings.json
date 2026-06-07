@@ -28,7 +28,8 @@
       "Bash(node --input-type=module)",
       "Bash(awk '{print $6}')",
       "Bash(curl -s \"http://localhost:9902/_voyp/\")",
-      "Bash(curl -s \"http://localhost:9901/_voyp/src/index.css\")"
+      "Bash(curl -s \"http://localhost:9901/_voyp/src/index.css\")",
+      "Bash(npm install *)"
     ]
   }
 }

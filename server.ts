@@ -6,8 +6,8 @@ import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import { execSync, exec } from 'child_process';
-import { startProcess, stopProcess, releaseCommand, stopProcessByRunId, getProcessByRunId, listProcesses, killAllProcesses } from './processManager';
-import { startKilo, loadKiloState, getKiloRun, listKiloRuns, streamKiloOutput } from './kiloManager';
+import { startProcess, stopProcess, releaseCommand, stopProcessByRunId, getProcessByRunId, listProcesses, killAllProcesses } from './backend/processManager';
+import { startKilo, loadKiloState, getKiloRun, listKiloRuns, streamKiloOutput } from './backend/kiloManager';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -371,7 +371,7 @@ app.get('/_voyp/_api/git/changed', (req, res) => {
 });
 
 if (process.env.NODE_ENV === 'production') {
-  const frontendDist = path.join(__dirname, '../../frontend/dist');
+  const frontendDist = path.join(__dirname, '../frontend/dist');
   app.use('/_voyp', express.static(frontendDist));
   app.get('/_voyp/*splat', (_req, res) => {
     res.sendFile(path.join(frontendDist, 'index.html'));

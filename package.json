@@ -1,16 +1,30 @@
 {
+  "name": "vibe-on-your-phone",
+  "version": "1.0.0",
+  "type": "module",
   "scripts": {
-    "dev": "kill-port 9901 9902 2>/dev/null; concurrently -n backend,frontend \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" --kill-others",
-    "dev:backend": "npm run dev --prefix backend",
+    "dev": "kill-port 9901 9902 2>/dev/null; concurrently -n backend,frontend \"tsx server.ts\" \"npm run dev --prefix frontend\" --kill-others",
+    "dev:backend": "tsx server.ts",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:watch": "node watchdog.js",
-    "build": "npm run build --prefix backend && npm run build --prefix frontend",
-    "start": "npm run start --prefix backend",
-    "kill": "kill-port 9901 9902"
+    "build": "tsc && npm run build --prefix frontend",
+    "start": "node dist/server.js",
+    "kill": "kill-port 9901 9902",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "http-proxy-middleware": "^4.0.0"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/http-proxy-middleware": "^0.19.3",
+    "@types/node": "^25.9.1",
     "concurrently": "^10.0.3",
-    "kill-port": "^2.0.1"
-  },
-  "name": "vibe-on-your-phone"
+    "kill-port": "^2.0.1",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.3"
+  }
 }
