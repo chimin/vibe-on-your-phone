@@ -16,6 +16,7 @@ export interface OutputTab {
   id: string;
   label: string;
   running?: boolean;
+  reconnecting?: boolean;
 }
 
 interface ImageDiff {
@@ -122,8 +123,14 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
 
   if (tabs.length === 0) return null;
 
-  const bar = selectedTab === 'main' ? STATUS_BAR[status] : null;
   const selectedTabInfo = tabs.find((t) => t.id === selectedTab);
+  const bar = selectedTab === 'main'
+    ? STATUS_BAR[status]
+    : selectedTabInfo?.reconnecting
+      ? { label: '↻ Reconnecting…', color: '#60a5fa' }
+      : selectedTabInfo?.running
+        ? { label: '● Running…', color: '#22c55e' }
+        : null;
 
   return (
     <>
@@ -147,61 +154,51 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
         flexShrink: 0,
         overflowX: 'auto',
       }}>
-        {tabs.map((tab) => (
-          <div
-            key={tab.id}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 14px',
-              cursor: 'pointer',
-              borderBottom: tab.id === selectedTab ? '2px solid #4f46e5' : '2px solid transparent',
-              color: tab.id === selectedTab ? '#d4d4d4' : '#666',
-              fontSize: '12px',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              whiteSpace: 'nowrap',
-              userSelect: 'none',
-              flexShrink: 0,
-            }}
-            onClick={() => onSelectTab(tab.id)}
-          >
-            {tab.running && (
-              <span style={{ color: '#22c55e', fontSize: '9px', animation: 'pulse-dot 1s ease-in-out infinite' }}>●</span>
-            )}
-            {tab.label}
-            {tab.id !== 'main' && !tab.running && onCloseTab && (
-              <span
-                style={{ color: '#555', cursor: 'pointer', fontSize: '16px', lineHeight: 1, marginLeft: '2px' }}
-                onClick={(e) => { e.stopPropagation(); onCloseTab(tab.id); }}
-              >
-                ×
-              </span>
-            )}
-          </div>
-        ))}
-
-        {selectedTabInfo && selectedTabInfo.id !== 'main' && selectedTabInfo.running && onStop && (
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', padding: '0 12px', flexShrink: 0 }}>
-            <button
-              onClick={onStop}
-              style={{
-                padding: '4px 10px',
-                background: '#7f1d1d',
-                color: '#fca5a5',
-                border: '1px solid #991b1b',
-                borderRadius: '4px',
-                fontSize: '11px',
-                cursor: 'pointer',
-                fontFamily: 'monospace',
-              }}
-            >
-              Stop
-            </button>
-          </div>
-        )}
+         {tabs.map((tab) => (
+           <div
+             key={tab.id}
+             style={{
+               display: 'flex',
+               alignItems: 'center',
+               gap: '6px',
+               padding: '8px 14px',
+               cursor: 'pointer',
+               borderBottom: tab.id === selectedTab ? '2px solid #4f46e5' : '2px solid transparent',
+               color: tab.id === selectedTab ? '#d4d4d4' : '#666',
+               fontSize: '12px',
+               fontWeight: 600,
+               textTransform: 'uppercase',
+               letterSpacing: '0.05em',
+               whiteSpace: 'nowrap',
+               userSelect: 'none',
+               flexShrink: 0,
+             }}
+             onClick={() => onSelectTab(tab.id)}
+           >
+             {tab.reconnecting
+               ? <span style={{ color: '#60a5fa', fontSize: '11px', animation: 'pulse-dot 1s ease-in-out infinite' }}>↻</span>
+               : tab.running && <span style={{ color: '#22c55e', fontSize: '9px', animation: 'pulse-dot 1s ease-in-out infinite' }}>●</span>
+             }
+             {tab.label}
+             {tab.running && onStop && (
+               <span
+                 style={{ color: '#f87171', cursor: 'pointer', fontSize: '14px', lineHeight: 1, marginLeft: '2px', fontWeight: 700 }}
+                 onClick={(e) => { e.stopPropagation(); onStop(); }}
+                 title="Stop"
+               >
+                 ×
+               </span>
+             )}
+             {!tab.running && tab.id !== 'main' && onCloseTab && (
+               <span
+                 style={{ color: '#555', cursor: 'pointer', fontSize: '16px', lineHeight: 1, marginLeft: '2px' }}
+                 onClick={(e) => { e.stopPropagation(); onCloseTab(tab.id); }}
+               >
+                 ×
+               </span>
+             )}
+           </div>
+          ))}
       </div>
 
       {/* Output / Diff / Image */}
@@ -326,9 +323,21 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
           fontWeight: 600,
           fontFamily: 'monospace',
           flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
           animation: bar.label.includes('Running') ? 'pulse-bar 1.5s ease-in-out infinite' : undefined,
         }}>
-          {bar.label}
+          <span>{bar.label}</span>
+          {onStop && (
+            <span
+              style={{ color: '#f87171', cursor: 'pointer', fontSize: '14px', fontWeight: 700 }}
+              onClick={onStop}
+              title="Stop"
+            >
+              ×
+            </span>
+          )}
         </div>
       )}
     </div>

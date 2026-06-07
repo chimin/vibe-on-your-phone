@@ -16,4 +16,5 @@ export interface RunInfo {
   script: string;
   output: OutputLine[];
   running: boolean;
+  reconnecting?: boolean;
 }

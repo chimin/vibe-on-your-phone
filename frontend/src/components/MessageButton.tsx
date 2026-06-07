@@ -110,12 +110,13 @@ export function MessageButton({
 
   const { files: gitFiles, fetchChanged } = useGitChanged(projectDir);
 
-  const fetchSessions = useCallback(async (forCli: CliChoice) => {
+  const fetchSessions = useCallback(async (forCli: CliChoice, overrideProjectDir?: string) => {
     setSessionsLoading(true);
     try {
+      const dir = overrideProjectDir ?? projectDir;
       const endpoint = forCli === 'claude'
-        ? `/_sra/_api/claude/sessions?projectDir=${encodeURIComponent(projectDir)}`
-        : `/_sra/_api/kilo/sessions?projectDir=${encodeURIComponent(projectDir)}`;
+        ? `/_sra/_api/claude/sessions?projectDir=${encodeURIComponent(dir)}`
+        : `/_sra/_api/kilo/sessions?projectDir=${encodeURIComponent(dir)}`;
       const res = await fetch(endpoint);
       if (res.ok) {
         const list = await res.json() as ClaudeSession[];
@@ -123,9 +124,13 @@ export function MessageButton({
         const saved = localStorage.getItem(getSessionKey(forCli)) ?? '';
         if (saved && list.find((s) => s.id === saved)) {
           setSelectedSession(saved);
-        } else if (saved) {
-          localStorage.removeItem(getSessionKey(forCli));
+        } else if (list.length > 0) {
+          setSelectedSession(list[0].id);
+        } else {
           setSelectedSession('');
+        }
+        if (saved && !list.find((s) => s.id === saved)) {
+          localStorage.removeItem(getSessionKey(forCli));
         }
       }
     } catch {}
@@ -493,6 +498,7 @@ export function MessageButton({
                       onSelectProject(val);
                       const label = val ? val.split('/').pop() : defaultProject.split('/').pop();
                       onShowToast(`Switched to ${label}`);
+                      fetchSessions(cli, val || defaultProject);
                     }}
                     style={{
                       width: '100%',

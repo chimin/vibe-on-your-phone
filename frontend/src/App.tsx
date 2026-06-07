@@ -106,7 +106,7 @@ function App() {
       result.push({ id: 'main', label: 'Main Output', running: mainStatus === 'running' });
     }
     for (const run of Object.values(runs)) {
-      result.push({ id: run.runId, label: run.script, running: run.running });
+      result.push({ id: run.runId, label: run.script, running: run.running, reconnecting: run.reconnecting });
     }
     for (const [tabId, { file }] of Object.entries(diffs)) {
       result.push({ id: tabId, label: file.split('/').pop() ?? file, running: false });
