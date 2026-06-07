@@ -32,7 +32,7 @@ export function useScriptRunner() {
       });
     }
 
-    fetch(`/_sra/_api/scripts/output/${runId}`, { signal: controller.signal })
+    fetch(`/_voyp/_api/scripts/output/${runId}`, { signal: controller.signal })
       .then((res) => {
         if (!res.ok || !res.body) throw new Error('stream unavailable');
         const reader = res.body.getReader();
@@ -104,7 +104,7 @@ export function useScriptRunner() {
 
     let runId!: string;
     try {
-      const res = await fetch('/_sra/_api/scripts/run', {
+      const res = await fetch('/_voyp/_api/scripts/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ script, projectDir }),
@@ -147,7 +147,7 @@ export function useScriptRunner() {
       if (!prev[runId]) return prev;
       return { ...prev, [runId]: { ...prev[runId], running: false, reconnecting: false } };
     });
-    await fetch(`/_sra/_api/scripts/stop/${runId}`, { method: 'POST' });
+    await fetch(`/_voyp/_api/scripts/stop/${runId}`, { method: 'POST' });
   }, []);
 
   const removeRun = useCallback((runId: string) => {

@@ -4,9 +4,9 @@ import type { OutputLine, KiloStatus, Scripts } from '../types';
 import { useGitChanged } from '../hooks/useGitChanged';
 
 const STORAGE_KEY = 'kilo-run-id';
-const CLI_STORAGE_KEY = 'sra-cli-choice';
-const BUTTON_POS_KEY = 'sra-btn-pos';
-const getSessionKey = (cli: CliChoice) => `sra-session-${cli}`;
+const CLI_STORAGE_KEY = 'voyp-cli-choice';
+const BUTTON_POS_KEY = 'voyp-btn-pos';
+const getSessionKey = (cli: CliChoice) => `voyp-session-${cli}`;
 
 type CliChoice = 'kilo' | 'claude';
 type PopupTab = 'command' | 'scripts' | 'git' | 'project';
@@ -114,8 +114,8 @@ export function MessageButton({
     try {
       const dir = overrideProjectDir ?? projectDir;
       const endpoint = forCli === 'claude'
-        ? `/_sra/_api/claude/sessions?projectDir=${encodeURIComponent(dir)}`
-        : `/_sra/_api/kilo/sessions?projectDir=${encodeURIComponent(dir)}`;
+        ? `/_voyp/_api/claude/sessions?projectDir=${encodeURIComponent(dir)}`
+        : `/_voyp/_api/kilo/sessions?projectDir=${encodeURIComponent(dir)}`;
       const res = await fetch(endpoint);
       if (res.ok) {
         const list = await res.json() as ClaudeSession[];
@@ -160,7 +160,7 @@ export function MessageButton({
     abortRef.current = controller;
 
     try {
-      const res = await fetch(`/_sra/_api/kilo/output/${runId}`, {
+      const res = await fetch(`/_voyp/_api/kilo/output/${runId}`, {
         signal: controller.signal,
       });
 
@@ -269,7 +269,7 @@ export function MessageButton({
       } else {
         localStorage.removeItem(getSessionKey(cli));
       }
-      const res = await fetch('/_sra/_api/kilo', {
+      const res = await fetch('/_voyp/_api/kilo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -309,13 +309,13 @@ export function MessageButton({
     setOpen(false);
     try {
       if (IMAGE_EXTENSIONS.test(file)) {
-        const res = await fetch(`/_sra/_api/git/image-diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
+        const res = await fetch(`/_voyp/_api/git/image-diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
         if (res.ok) {
           const data = await res.json() as { current: string | null; old: string | null };
           onOpenDiff(file, '', { current: data.current, old: data.old });
         }
       } else {
-        const res = await fetch(`/_sra/_api/git/diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
+        const res = await fetch(`/_voyp/_api/git/diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
         if (res.ok) {
           const data = await res.json() as { diff: string };
           onOpenDiff(file, data.diff);
@@ -334,7 +334,7 @@ export function MessageButton({
     const startTime = Date.now();
     let exitCode = 0;
     try {
-      const res = await fetch('/_sra/_api/git/commit', {
+      const res = await fetch('/_voyp/_api/git/commit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: msg, projectDir }),

@@ -51,13 +51,13 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff, on
     setOpen(false);
     try {
       if (IMAGE_EXTENSIONS.test(file)) {
-        const res = await fetch(`/_sra/_api/git/image-diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
+        const res = await fetch(`/_voyp/_api/git/image-diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
         if (res.ok) {
           const data = await res.json() as { current: string | null; old: string | null };
           onOpenDiff(file, '', { current: data.current, old: data.old });
         }
       } else {
-        const res = await fetch(`/_sra/_api/git/diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
+        const res = await fetch(`/_voyp/_api/git/diff?projectDir=${encodeURIComponent(projectDir)}&file=${encodeURIComponent(file)}`);
         if (res.ok) {
           const data = await res.json() as { diff: string };
           onOpenDiff(file, data.diff);
@@ -91,7 +91,7 @@ export function GitButton({ projectDir, onOutput, onStatusChange, onOpenDiff, on
 
     let exitCode = 0;
     try {
-      const res = await fetch('/_sra/_api/git/commit', {
+      const res = await fetch('/_voyp/_api/git/commit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: msg, projectDir }),

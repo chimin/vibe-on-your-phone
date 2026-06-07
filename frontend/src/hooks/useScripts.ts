@@ -9,7 +9,7 @@ export function useScripts(projectDir: string) {
     if (!projectDir) return;
     setScripts(null);
     setError(null);
-    fetch(`/_sra/_api/scripts?projectDir=${encodeURIComponent(projectDir)}`)
+    fetch(`/_voyp/_api/scripts?projectDir=${encodeURIComponent(projectDir)}`)
       .then((res) => {
         if (!res.ok) throw new Error('Failed to load scripts');
         return res.json();

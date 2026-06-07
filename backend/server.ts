@@ -16,7 +16,7 @@ const app = express();
 const PORT = Number(process.env.PORT) || 9901;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:9902';
 const BASE_DIR = '/home/chimin/works';
-const DEFAULT_PROJECT = 'shell-runner-app';
+const DEFAULT_PROJECT = 'vibe-on-your-phone';
 
 function getProjectDir(projectDir: string): string {
   return path.join(BASE_DIR, projectDir);
@@ -30,7 +30,7 @@ function validateProject(projectDir: string): boolean {
 app.use(cors());
 app.use(express.json());
 
-app.get('/_sra/_api/projects', (_req, res) => {
+app.get('/_voyp/_api/projects', (_req, res) => {
   try {
     const projects = fs.readdirSync(BASE_DIR).filter((name) => {
       return fs.statSync(path.join(BASE_DIR, name)).isDirectory() &&
@@ -42,7 +42,7 @@ app.get('/_sra/_api/projects', (_req, res) => {
   }
 });
 
-app.get('/_sra/_api/scripts', (req, res) => {
+app.get('/_voyp/_api/scripts', (req, res) => {
   const projectDir = (req.query.projectDir as string) || DEFAULT_PROJECT;
   if (!validateProject(projectDir)) {
     res.status(404).json({ error: 'Project not found' });
@@ -52,7 +52,7 @@ app.get('/_sra/_api/scripts', (req, res) => {
   res.json(pkg.scripts);
 });
 
-app.post('/_sra/_api/scripts/run', (req, res) => {
+app.post('/_voyp/_api/scripts/run', (req, res) => {
   const { script, projectDir = DEFAULT_PROJECT } = req.body as { script: string; projectDir?: string };
 
   if (!validateProject(projectDir)) {
@@ -76,7 +76,7 @@ app.post('/_sra/_api/scripts/run', (req, res) => {
   }
 });
 
-app.get('/_sra/_api/scripts/output/:runId', (req, res) => {
+app.get('/_voyp/_api/scripts/output/:runId', (req, res) => {
   const { runId } = req.params;
   const entry = getProcessByRunId(runId);
 
@@ -126,7 +126,7 @@ app.get('/_sra/_api/scripts/output/:runId', (req, res) => {
   });
 });
 
-app.post('/_sra/_api/scripts/stop/:runId', (req, res) => {
+app.post('/_voyp/_api/scripts/stop/:runId', (req, res) => {
   const { runId } = req.params;
   const entry = getProcessByRunId(runId);
 
@@ -200,17 +200,17 @@ function getKiloSessions(projectDir: string): Array<{ id: string; name: string; 
   }
 }
 
-app.get('/_sra/_api/claude/sessions', (req, res) => {
+app.get('/_voyp/_api/claude/sessions', (req, res) => {
   const { projectDir = DEFAULT_PROJECT } = req.query as { projectDir?: string };
   res.json(getClaudeSessions(projectDir));
 });
 
-app.get('/_sra/_api/kilo/sessions', (req, res) => {
+app.get('/_voyp/_api/kilo/sessions', (req, res) => {
   const { projectDir = DEFAULT_PROJECT } = req.query as { projectDir?: string };
   res.json(getKiloSessions(projectDir));
 });
 
-app.post('/_sra/_api/kilo', (req, res) => {
+app.post('/_voyp/_api/kilo', (req, res) => {
   const { text, projectDir = DEFAULT_PROJECT, cli = 'kilo', sessionId } = req.body as {
     text: string; projectDir?: string; cli?: 'kilo' | 'claude'; sessionId?: string;
   };
@@ -237,11 +237,11 @@ app.post('/_sra/_api/kilo', (req, res) => {
   res.json({ runId });
 });
 
-app.get('/_sra/_api/kilo/runs', (_req, res) => {
+app.get('/_voyp/_api/kilo/runs', (_req, res) => {
   res.json(listKiloRuns());
 });
 
-app.get('/_sra/_api/kilo/output/:runId', (req, res) => {
+app.get('/_voyp/_api/kilo/output/:runId', (req, res) => {
   const { runId } = req.params;
   const run = getKiloRun(runId);
   if (!run) {
@@ -254,7 +254,7 @@ app.get('/_sra/_api/kilo/output/:runId', (req, res) => {
   streamKiloOutput(run, req, res);
 });
 
-app.get('/_sra/_api/git/diff', (req, res) => {
+app.get('/_voyp/_api/git/diff', (req, res) => {
   const { projectDir = DEFAULT_PROJECT, file } = req.query as { projectDir?: string; file?: string };
 
   if (!validateProject(projectDir)) {
@@ -289,7 +289,7 @@ app.get('/_sra/_api/git/diff', (req, res) => {
   }
 });
 
-app.get('/_sra/_api/git/image-diff', (req, res) => {
+app.get('/_voyp/_api/git/image-diff', (req, res) => {
   const { projectDir = DEFAULT_PROJECT, file } = req.query as { projectDir?: string; file?: string };
 
   if (!validateProject(projectDir)) {
@@ -317,7 +317,7 @@ app.get('/_sra/_api/git/image-diff', (req, res) => {
   res.json({ current, old });
 });
 
-app.post('/_sra/_api/git/commit', (req, res) => {
+app.post('/_voyp/_api/git/commit', (req, res) => {
   const { message, projectDir = DEFAULT_PROJECT } = req.body as { message: string; projectDir?: string };
 
   if (!message?.trim()) {
@@ -343,7 +343,7 @@ app.post('/_sra/_api/git/commit', (req, res) => {
   );
 });
 
-app.get('/_sra/_api/git/changed', (req, res) => {
+app.get('/_voyp/_api/git/changed', (req, res) => {
   const { projectDir = DEFAULT_PROJECT } = req.query as { projectDir?: string };
 
   if (!validateProject(projectDir)) {
@@ -372,29 +372,29 @@ app.get('/_sra/_api/git/changed', (req, res) => {
 
 if (process.env.NODE_ENV === 'production') {
   const frontendDist = path.join(__dirname, '../../frontend/dist');
-  app.use('/_sra', express.static(frontendDist));
-  app.get('/_sra/*splat', (_req, res) => {
+  app.use('/_voyp', express.static(frontendDist));
+  app.get('/_voyp/*splat', (_req, res) => {
     res.sendFile(path.join(frontendDist, 'index.html'));
   });
 
   app.get('/', (req, res) => {
     if (req.accepts('html')) {
-      return res.redirect(302, '/_sra/');
+      return res.redirect(302, '/_voyp/');
     }
     res.json({ message: 'API is running' });
   });
 } else {
-  app.use('/_sra', createProxyMiddleware({
+  app.use('/_voyp', createProxyMiddleware({
     target: FRONTEND_URL,
     changeOrigin: true,
     ws: true,
-    pathRewrite: { '^/': '/_sra/' }
+    pathRewrite: { '^/': '/_voyp/' }
   }));
 }
 
 app.get('/', (req, res) => {
   if (req.accepts('html')) {
-    return res.redirect(302, '/_sra/');
+    return res.redirect(302, '/_voyp/');
   }
   res.json({ message: 'API is running' });
 });

@@ -7,12 +7,12 @@ import { MainOutput } from './components/MainOutput';
 import type { OutputLine, KiloStatus } from './types';
 import type { OutputTab } from './components/MainOutput';
 
-const MAIN_OUTPUT_KEY = 'sra-main-output';
+const MAIN_OUTPUT_KEY = 'voyp-main-output';
 const MAX_OUTPUT = 1000;
 
 function loadSavedOutput(): OutputLine[] {
   try {
-    const raw = localStorage.getItem(MAIN_OUTPUT_KEY) ?? localStorage.getItem('sra-kilo-output');
+    const raw = localStorage.getItem(MAIN_OUTPUT_KEY) ?? localStorage.getItem('voyp-kilo-output');
     return raw ? (JSON.parse(raw) as OutputLine[]) : [];
   } catch {
     return [];
@@ -102,9 +102,7 @@ function App() {
 
   const tabs = useMemo((): OutputTab[] => {
     const result: OutputTab[] = [];
-    if (mainOutput.length > 0 || mainStatus !== 'idle') {
-      result.push({ id: 'main', label: 'Main Output', running: mainStatus === 'running' });
-    }
+    result.push({ id: 'main', label: 'Main Output', running: mainStatus === 'running' });
     for (const run of Object.values(runs)) {
       result.push({ id: run.runId, label: run.script, running: run.running, reconnecting: run.reconnecting });
     }

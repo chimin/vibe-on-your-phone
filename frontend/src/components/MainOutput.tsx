@@ -121,8 +121,6 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
     ref.current?.scrollTo(0, ref.current.scrollHeight);
   }, [output]);
 
-  if (tabs.length === 0) return null;
-
   const selectedTabInfo = tabs.find((t) => t.id === selectedTab);
   const bar = selectedTab === 'main'
     ? STATUS_BAR[status]
@@ -237,6 +235,9 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
         >
           {selectedTab === 'main' && status === 'reconnecting' && output.length === 0 && (
             <span style={{ color: '#60a5fa' }}>Replaying output…</span>
+          )}
+          {selectedTab === 'main' && status === 'idle' && output.length === 0 && (
+            <span style={{ color: '#444' }}>No output yet — tap the button to run a command</span>
           )}
           {output.map((line, i) => {
             if (line.type === 'exit') {

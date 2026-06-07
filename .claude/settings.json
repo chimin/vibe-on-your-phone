@@ -14,7 +14,21 @@
       "Bash(python3 -m json.tool)",
       "Bash(xxd /tmp/sra-kilo-logs/kmpzorvzagb74.log)",
       "Bash(xxd /tmp/sra-kilo-logs/kmpzoqwimcg31.log)",
-      "Bash(curl -s -N --max-time 5 http://localhost:9901/_sra/_api/kilo/output/kmpzoxjngclkn)"
+      "Bash(curl -s -N --max-time 5 http://localhost:9901/_sra/_api/kilo/output/kmpzoxjngclkn)",
+      "Bash(curl -s http://localhost:9901/ -L -I)",
+      "Bash(curl -s http://localhost:9902/_voyp/)",
+      "Bash(curl -s http://localhost:9901/_voyp/)",
+      "Bash(curl -s http://localhost:9901/_voyp/src/main.tsx)",
+      "Bash(curl -s http://localhost:9901/_voyp/src/App.tsx)",
+      "Bash(curl -s http://localhost:9901/_voyp/src/components/MessageButton.tsx)",
+      "Bash(curl -s http://localhost:9901/_voyp/_api/projects)",
+      "Bash(curl -s \"http://localhost:9901/_voyp/src/App.tsx\")",
+      "Bash(curl -s \"http://localhost:9901/_voyp/src/main.tsx\")",
+      "Bash(curl -s \"http://localhost:9901/_voyp/src/components/MessageButton.tsx\")",
+      "Bash(node --input-type=module)",
+      "Bash(awk '{print $6}')",
+      "Bash(curl -s \"http://localhost:9902/_voyp/\")",
+      "Bash(curl -s \"http://localhost:9901/_voyp/src/index.css\")"
     ]
   }
 }

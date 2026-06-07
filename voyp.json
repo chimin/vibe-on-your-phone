@@ -1,0 +1,4 @@
+{
+  "cmd": "npm run dev",
+  "healthcheck": "curl -sf http://127.0.0.1:9901/ && curl -sf http://127.0.0.1:9902/"
+}

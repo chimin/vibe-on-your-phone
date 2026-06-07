@@ -14,7 +14,7 @@ export function useGitChanged(projectDir: string) {
     if (!projectDir) return;
     setLoading(true);
     try {
-      const res = await fetch(`/_sra/_api/git/changed?projectDir=${encodeURIComponent(projectDir)}`);
+      const res = await fetch(`/_voyp/_api/git/changed?projectDir=${encodeURIComponent(projectDir)}`);
       if (!res.ok) throw new Error('Failed to fetch changed files');
       const data = await res.json();
       setFiles(data.files);

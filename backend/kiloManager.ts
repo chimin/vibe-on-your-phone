@@ -4,8 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import type { Request, Response } from 'express';
 
-const LOG_DIR = '/tmp/sra-kilo-logs';
-const STATE_FILE = '/tmp/sra-kilo-state.json';
+const LOG_DIR = '/tmp/voyp-kilo-logs';
+const STATE_FILE = '/tmp/voyp-kilo-state.json';
 
 function clean(raw: string): string {
   return raw

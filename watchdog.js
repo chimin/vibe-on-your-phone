@@ -1,27 +1,21 @@
 #!/usr/bin/env node
 
-const { spawn } = require('child_process');
-const http = require('http');
+const { spawn, execSync } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 
-const PORTS = [9901, 9902];
 const CHECK_INTERVAL = 60000;
 const STARTUP_GRACE = 10000;
 
-function checkPort(port) {
-  return new Promise((resolve) => {
-    const req = http.request({ hostname: '127.0.0.1', port, path: '/', method: 'GET', timeout: 3000 }, (res) => {
-      res.resume();
-      resolve(true);
-    });
-    req.on('error', () => resolve(false));
-    req.on('timeout', () => { req.destroy(); resolve(false); });
-    req.end();
-  });
-}
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'voyp.json'), 'utf8'));
 
-async function checkAllPorts() {
-  const results = await Promise.all(PORTS.map(checkPort));
-  return results.every(Boolean);
+function runHealthcheck() {
+  try {
+    execSync(config.healthcheck, { stdio: 'ignore', timeout: 5000 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let childProcess = null;
@@ -29,20 +23,20 @@ let isRestarting = false;
 
 function startDev() {
   if (childProcess) {
-    console.log('\n[watchdog] Stopping existing dev servers...');
+    console.log('\n[watchdog] Stopping existing process...');
     childProcess.kill('SIGTERM');
     childProcess = null;
   }
 
-  console.log('[watchdog] Starting npm run dev...');
-  childProcess = spawn('npm', ['run', 'dev'], {
-    cwd: '/home/chimin/works/shell-runner-app',
+  console.log(`[watchdog] Starting: ${config.cmd}`);
+  const [bin, ...args] = config.cmd.split(' ');
+  childProcess = spawn(bin, args, {
     stdio: 'inherit',
     shell: true,
   });
 
   childProcess.on('exit', (code) => {
-    console.log(`[watchdog] Dev process exited with code ${code}`);
+    console.log(`[watchdog] Process exited with code ${code}`);
     childProcess = null;
   });
 }
@@ -50,11 +44,11 @@ function startDev() {
 async function monitor() {
   if (isRestarting) return;
 
-  const allUp = await checkAllPorts();
+  const healthy = runHealthcheck();
 
-  if (!allUp) {
+  if (!healthy) {
     isRestarting = true;
-    console.log(`[watchdog] A port is down (9901: ${await checkPort(9901)}, 9902: ${await checkPort(9902)}). Restarting...`);
+    console.log('[watchdog] Healthcheck failed. Restarting...');
     startDev();
     await new Promise((r) => setTimeout(r, STARTUP_GRACE));
     isRestarting = false;
@@ -64,6 +58,6 @@ async function monitor() {
 startDev();
 
 setTimeout(() => {
-  console.log('[watchdog] Starting port monitoring...');
+  console.log('[watchdog] Starting health monitoring...');
   setInterval(monitor, CHECK_INTERVAL);
 }, STARTUP_GRACE);

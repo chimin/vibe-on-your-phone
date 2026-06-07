@@ -11,7 +11,7 @@ export function useProjects() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/_sra/_api/projects')
+    fetch('/_voyp/_api/projects')
       .then((res) => {
         if (!res.ok) throw new Error('Failed to load projects');
         return res.json();

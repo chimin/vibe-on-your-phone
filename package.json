@@ -11,5 +11,6 @@
   "devDependencies": {
     "concurrently": "^10.0.3",
     "kill-port": "^2.0.1"
-  }
+  },
+  "name": "vibe-on-your-phone"
 }
