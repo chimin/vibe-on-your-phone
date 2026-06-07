@@ -13,7 +13,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = Number(process.env.PORT) || 9901;
+const PORT = Number(process.env.PORT) || (process.env.NODE_ENV === 'production' ? 0 : 9901);
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:9902';
 
 let _voyp: { baseDir?: string; defaultProject?: string } = {};
@@ -432,7 +432,8 @@ setupShutdownHooks();
 loadKiloState();
 
 const server = app.listen(PORT, HOST, () => {
-  console.log(`Server started on ${HOST}:${PORT}`);
+  const addr = server.address() as { port: number };
+  console.log(`Server started on ${HOST}:${addr.port}`);
 });
 server.on('error', (err: NodeJS.ErrnoException) => {
   if (err.code === 'EADDRINUSE') {

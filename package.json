@@ -1,9 +1,12 @@
 {
-  "name": "voyp",
+  "name": "@chimin/voyp",
   "version": "1.0.0",
   "type": "module",
   "bin": {
     "voyp": "./dist/cli.js"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "files": [
     "dist/",
