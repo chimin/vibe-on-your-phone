@@ -138,10 +138,19 @@ function App() {
     return () => stopScript(selectedOutput);
   }, [selectedOutput, runs, stopScript]);
 
-  const handleShowToast = useCallback((msg: string) => {
-    setToast(msg);
+  const handleSelectProject = useCallback((val: string) => {
+    const label = val ? val.split('/').pop() : defaultProject.split('/').pop();
+    // Close all tabs: clear runs, diffs, reset output
+    for (const runId of Object.keys(runs)) {
+      removeRun(runId);
+    }
+    setDiffs({});
+    setMainOutput([{ type: 'meta', text: `Now project is ${label}` }]);
+    setSelectedOutput('main');
+    setToast(`Switched to ${label}`);
     setTimeout(() => setToast(null), 2000);
-  }, []);
+    setSelectedProject(val);
+  }, [runs, removeRun, defaultProject]);
 
   if (projectsError) return <p>Error: {projectsError}</p>;
   if (!projects.length) return <p>Loading...</p>;
@@ -173,8 +182,7 @@ function App() {
         projects={projects}
         defaultProject={defaultProject}
         selectedProject={selectedProject}
-        onSelectProject={setSelectedProject}
-        onShowToast={handleShowToast}
+        onSelectProject={handleSelectProject}
       />
 
       {toast && (

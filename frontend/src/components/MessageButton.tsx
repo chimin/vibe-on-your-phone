@@ -57,14 +57,13 @@ interface Props {
   defaultProject: string;
   selectedProject: string;
   onSelectProject: (p: string) => void;
-  onShowToast: (msg: string) => void;
 }
 
 export function MessageButton({
   onOutput, onReset, onStatusChange, projectDir,
   scripts, runningScripts, onSelectScript,
   onOpenDiff, onCloseDiffs,
-  projects, defaultProject, selectedProject, onSelectProject, onShowToast,
+  projects, defaultProject, selectedProject, onSelectProject,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<PopupTab>('command');
@@ -496,8 +495,6 @@ export function MessageButton({
                     onChange={(e) => {
                       const val = e.target.value;
                       onSelectProject(val);
-                      const label = val ? val.split('/').pop() : defaultProject.split('/').pop();
-                      onShowToast(`Switched to ${label}`);
                       fetchSessions(cli, val || defaultProject);
                     }}
                     style={{

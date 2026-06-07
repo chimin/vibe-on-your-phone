@@ -180,15 +180,6 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
                : tab.running && <span style={{ color: '#22c55e', fontSize: '9px', animation: 'pulse-dot 1s ease-in-out infinite' }}>●</span>
              }
              {tab.label}
-             {tab.running && onStop && (
-               <span
-                 style={{ color: '#f87171', cursor: 'pointer', fontSize: '14px', lineHeight: 1, marginLeft: '2px', fontWeight: 700 }}
-                 onClick={(e) => { e.stopPropagation(); onStop(); }}
-                 title="Stop"
-               >
-                 ×
-               </span>
-             )}
              {!tab.running && tab.id !== 'main' && onCloseTab && (
                <span
                  style={{ color: '#555', cursor: 'pointer', fontSize: '16px', lineHeight: 1, marginLeft: '2px' }}
@@ -330,13 +321,23 @@ export function MainOutput({ output, status, tabs, selectedTab, onSelectTab, onC
         }}>
           <span>{bar.label}</span>
           {onStop && (
-            <span
-              style={{ color: '#f87171', cursor: 'pointer', fontSize: '14px', fontWeight: 700 }}
+            <button
               onClick={onStop}
-              title="Stop"
+              style={{
+                marginLeft: 'auto',
+                padding: '2px 10px',
+                background: '#7f1d1d',
+                color: '#fca5a5',
+                border: '1px solid #991b1b',
+                borderRadius: '4px',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontFamily: 'monospace',
+              }}
             >
-              ×
-            </span>
+              Stop
+            </button>
           )}
         </div>
       )}
