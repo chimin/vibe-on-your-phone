@@ -1,7 +1,14 @@
 {
-  "name": "vibe-on-your-phone",
+  "name": "voyp",
   "version": "1.0.0",
   "type": "module",
+  "bin": {
+    "voyp": "./dist/cli.js"
+  },
+  "files": [
+    "dist/",
+    "frontend/dist/"
+  ],
   "scripts": {
     "dev": "kill-port 9901 9902 2>/dev/null; concurrently -n backend,frontend \"tsx server.ts\" \"npm run dev --prefix frontend\" --kill-others",
     "dev:backend": "tsx server.ts",
@@ -10,6 +17,7 @@
     "build": "tsc && npm run build --prefix frontend",
     "start": "node dist/server.js",
     "kill": "kill-port 9901 9902",
+    "prepublishOnly": "npm run build",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {

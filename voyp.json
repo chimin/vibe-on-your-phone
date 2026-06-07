@@ -1,4 +1,6 @@
 {
   "cmd": "npm run dev",
-  "healthcheck": "curl -sf http://127.0.0.1:9901/ && curl -sf http://127.0.0.1:9902/"
+  "healthcheck": "curl -sf http://127.0.0.1:9901/ && curl -sf http://127.0.0.1:9902/",
+  "baseDir": "/home/chimin/works",
+  "defaultProject": "vibe-on-your-phone"
 }

@@ -15,8 +15,12 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 9901;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:9902';
-const BASE_DIR = '/home/chimin/works';
-const DEFAULT_PROJECT = 'vibe-on-your-phone';
+
+let _voyp: { baseDir?: string; defaultProject?: string } = {};
+try { _voyp = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'voyp.json'), 'utf-8')); } catch {}
+const SINGLE_PROJECT = !_voyp.baseDir && !_voyp.defaultProject;
+const BASE_DIR = _voyp.baseDir ?? path.dirname(process.cwd());
+const DEFAULT_PROJECT = _voyp.defaultProject ?? path.basename(process.cwd());
 
 function getProjectDir(projectDir: string): string {
   return path.join(BASE_DIR, projectDir);
@@ -31,6 +35,10 @@ app.use(cors());
 app.use(express.json());
 
 app.get('/_voyp/_api/projects', (_req, res) => {
+  if (SINGLE_PROJECT) {
+    res.json({ projects: [DEFAULT_PROJECT], default: DEFAULT_PROJECT });
+    return;
+  }
   try {
     const projects = fs.readdirSync(BASE_DIR).filter((name) => {
       return fs.statSync(path.join(BASE_DIR, name)).isDirectory() &&
